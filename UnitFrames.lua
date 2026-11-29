@@ -104,7 +104,11 @@ local function StartUnitFrames(config, elements)
     end
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = namesKey, title = "Use RP Names",
         help = "Use player and linked companion names on Player, Pet, Target, Focus, Target of Target and Target of Focus. FlareUI still controls which names appear." }
-    if FlareUI.UFRing and FlareUI.UFRing.FightStrip and FlareUI.EditPreviewing then
+    local hasNameBox = FlareUI.UFRing and FlareUI.UFRing.FightStrip and FlareUI.EditPreviewing
+    if hasNameBox or ns.unitHealthActive then
+        elements[#elements + 1] = { inherit = "TRP3_ConfigH1", title = "RP Colours" }
+    end
+    if hasNameBox then
         local key = "flareui_rp_player_name_box"
         config.registerConfigKey(key, true)
         nameBoxEnabled = config.getValue(key)
@@ -113,16 +117,15 @@ local function StartUnitFrames(config, elements)
             nameBoxEnabled = on
             RefreshNameBox()
         end)
-        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Use RP Colour for Player Name Box",
+        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Player name box",
             help = "In Forever Style, enable Look > Class Colour Name Box on the Player frame. Combat Glow keeps priority." }
     end
     if ns.unitHealthActive then
-        elements[#elements + 1] = { inherit = "TRP3_ConfigH1", title = "RP Health Bar Colours" }
         local labels = { player = "Player", pet = "Pet", target = "Target", focus = "Focus", targettarget = "Target of Target", focustarget = "Target of Focus" }
         for _, unit in ipairs({ "player", "pet", "target", "focus", "targettarget", "focustarget" }) do
             local key = "flareui_rp_" .. unit .. "_health"
             HealthSetting(key, unit)
-            elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = labels[unit],
+            elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = labels[unit] .. " health bar",
                 help = unit == "pet" and "Use your linked pet's profile colour for its health bar. Health warnings and gradients keep priority."
                     or "With Class Colours enabled, use the player or linked companion's profile colour for the health bar. Health warnings and gradients keep priority." }
         end
