@@ -4,6 +4,7 @@
 
 - **RP names** follow FlareUI’s first, last or full name setting for each label.
 - **Profile colours** replace class colours while preserving health warnings and group colours.
+- In **Forever Style**, your **Class Colour Name Box** can use your profile colour while keeping FlareUI’s combat glow.
 - **Linked pets and minions** share players’ RP name and colour settings and can show titles on **Name Only** plates.
 
 ## Optional nameplate features

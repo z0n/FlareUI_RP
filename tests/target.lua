@@ -11,6 +11,7 @@ target.NameAboveText, playerFrame.NameAboveText = aboveLabel(), aboveLabel()
 local layouts = { player = { kind = "firstname" }, target = { kind = "fullname" } }
 local id, full, restricted, npc = "A", false, false, false
 local records = { A = { "Lady Aster", "Lady Aster Moonfall" }, Self = { "Robin", "Robin Hill" } }
+local playerCharacteristics
 function UnitExists(unit) return unit == "player" or id ~= nil end
 function UnitIsPlayer(unit) return unit == "player" or not npc end
 function UnitNameUnmodified(unit) return unit == "player" and "Self" or id end
@@ -20,7 +21,8 @@ TRP3_NameUtil = { GetQualifiedName = function(unit) assert(not restricted and Un
 AddOn_TotalRP3 = { Player = { CreateFromCharacterID = function(key)
     local p = records[key] or {}
     return { GetFirstName = function() return p[1] end, GetFullName = function() return p[2] end,
-        GetLastName = function() return p[3] end, GetCharacteristics = function() return nil end }
+        GetLastName = function() return p[3] end,
+        GetCharacteristics = function() if key == "Self" then return playerCharacteristics end end }
 end } }
 FlareUI = { db = { profile = { unitframes = { units = layouts } } },
     NameAbove = { SetName = function() end, Get = function(db) if db and db.kind then return "middle", db.kind end end },
@@ -29,7 +31,22 @@ FlareUI = { db = { profile = { unitframes = { units = layouts } } },
 FlareUI.UnitFrames.FillSlots = function() end
 FlareUI.UnitFrames.HealthColorMode = function() return "off" end
 FlareUI.UnitFrames.HealthBarColor = function() return 1, 1, 1 end
+local strip = { IsShown = function(self) return self.shown end,
+    SetVertexColor = function(self, r) self.red = r end }
+playerFrame.PlateFrame = { StripPulse = {}, Strip = strip, IsShown = function() return true end }
+playerFrame.RingFrame = {}
+FlareUI.UFRing = { Applies = function() return false end, FightStrip = function(f)
+    local plate = f.PlateFrame
+    plate.stripFight = f.RingFrame.fightStrip
+    strip.shown = plate.stripFight or layouts.player.nameBoxClass
+    if strip.shown then strip:SetVertexColor(plate.stripFight and 1 or 0.5) end
+end }
 function hooksecurefunc(t, key, fn)
+    if t == FlareUI.UFRing and key == "FightStrip" then
+        local host = t[key]
+        t[key] = function(f) host(f); fn(f) end
+        return
+    end
     if t == FlareUI.UnitFrames and key == "FillSlots" then return end
     assert(t == FlareUI.UnitFrames and key == "SetNameAbove"); afterName = fn
 end
@@ -43,7 +60,7 @@ TRP3_API.configuration = {
     registerConfigurationPage = function(page)
         local count = 0
         for _, element in ipairs(page.elements) do if element.configKey then count = count + 1 end end
-        assert(count == 7)
+        assert(count == 8)
     end,
 }
 C_Timer = { After = function(_, fn) assert(not queued); queued = fn end }
@@ -121,6 +138,30 @@ TRP3_API.ParseColorFromHexString = function(hex)
     assert(hex == "330000")
     return { GetRGB = function() return 0.2, 0, 0 end }
 end
+playerCharacteristics = { CH = "330000" }
+layouts.player.classColor, layouts.player.nameBoxClass = false, true
+handlers.flareui_rp_player_health(nil, false)
+FlareUI.UFRing.FightStrip(playerFrame)
+assert(strip.red == 0.2, "player strip is independent of health bar Class Colours and RP health")
+playerFrame.RingFrame.fightStrip = true
+FlareUI.UFRing.FightStrip(playerFrame)
+assert(strip.red == 1, "Combat Glow wins")
+playerFrame.RingFrame.fightStrip = false
+FlareUI.UFRing.FightStrip(playerFrame)
+assert(strip.red == 0.2)
+handlers.flareui_rp_player_name_box(nil, false)
+assert(strip.red == 0.5, "switching off restores the native class colour immediately")
+handlers.flareui_rp_player_name_box(nil, true)
+assert(strip.red == 0.2)
+restricted = true
+FlareUI.UFRing.FightStrip(playerFrame)
+assert(strip.red == 0.5)
+restricted, playerCharacteristics = false, nil
+events.REGISTER_DATA_UPDATED(); flush()
+assert(strip.red == 0.5, "missing profile colour keeps native paint")
+layouts.player.nameBoxClass = false
+FlareUI.UFRing.FightStrip(playerFrame)
+assert(not strip.shown)
 petData.NH = "330000"
 afterName(pet)
 assert(pet.Name.text == "Silk" and pet.NameAboveText.text == "Silk" and pet.Health.red == 0.2)

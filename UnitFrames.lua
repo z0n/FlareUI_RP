@@ -38,6 +38,28 @@ local function Paint(frame, restoreNames)
     ns.SetAboveName(above, name, unit, levels, true)
 end
 
+local nameBoxEnabled, nameBoxApplied
+local function PaintNameBox(frame)
+    if ns.DirectUnit(frame) ~= "player" then return end
+    nameBoxApplied = nil -- FightStrip has just restored FlareUI's own paint.
+    local plate = frame.PlateFrame
+    -- FightStrip shows only two paints: the combat pulse, or Class Colour Name Box.
+    if not nameBoxEnabled or frame.fuiSample or FlareUI.EditPreviewing() or not plate or not plate.StripPulse
+        or not plate:IsShown() or plate.stripFight or not plate.Strip:IsShown() then return end
+    local profile = ns.Profile("player")
+    local r, g, b = ns.ProfileColor(profile)
+    if r then
+        plate.Strip:SetVertexColor(r, g, b, 1)
+        nameBoxApplied = true
+    end
+end
+
+local function RefreshNameBox()
+    if not nameBoxEnabled and not nameBoxApplied then return end
+    local frame = _G[ns.directFrames.player]
+    if ns.DirectUnit(frame) == "player" and frame.PlateFrame then FlareUI.UFRing.FightStrip(frame) end
+end
+
 local queued
 local function PaintAll(restoreNames)
     for _, frameName in pairs(ns.directFrames) do Paint(_G[frameName], restoreNames) end
@@ -48,6 +70,7 @@ local function Refresh()
     C_Timer.After(0, function()
         queued = nil
         PaintAll()
+        RefreshNameBox()
     end)
 end
 
@@ -81,6 +104,18 @@ local function StartUnitFrames(config, elements)
     end
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = namesKey, title = "Use RP Names",
         help = "Use player and linked companion names on Player, Pet, Target, Focus, Target of Target and Target of Focus. FlareUI still controls which names appear." }
+    if FlareUI.UFRing and FlareUI.UFRing.FightStrip and FlareUI.EditPreviewing then
+        local key = "flareui_rp_player_name_box"
+        config.registerConfigKey(key, true)
+        nameBoxEnabled = config.getValue(key)
+        hooksecurefunc(FlareUI.UFRing, "FightStrip", PaintNameBox)
+        config.registerHandler(key, function(_, on)
+            nameBoxEnabled = on
+            RefreshNameBox()
+        end)
+        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Use RP Colour for Player Name Box",
+            help = "In Forever Style, enable Look > Class Colour Name Box on the Player frame. Combat Glow keeps priority." }
+    end
     if ns.unitHealthActive then
         elements[#elements + 1] = { inherit = "TRP3_ConfigH1", title = "RP Health Bar Colours" }
         local labels = { player = "Player", pet = "Pet", target = "Target", focus = "Focus", targettarget = "Target of Target", focustarget = "Target of Focus" }

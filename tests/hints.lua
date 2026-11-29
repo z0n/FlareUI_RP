@@ -1,5 +1,5 @@
 -- Exercise the settings page lifecycle with the same registered rows TRP3 uses.
-local ns = { directFrames = { target = "FlareUI_UF_Target", pet = "FlareUI_UF_Pet" } }
+local ns = { directFrames = { player = "FlareUI_UF_Player", target = "FlareUI_UF_Target", pet = "FlareUI_UF_Pet" } }
 local values, combat, opened, hidden = {}, false
 local target = { classColor = false, healthColor = "health" }
 local party = { style = "raid", raid = { classColor = true }, classic = { classColor = false } }
@@ -9,9 +9,12 @@ local combatTypes, fightingTypes = {}, {}
 local raid = { classColor = true, healthColor = "health" }
 local activeRaid = setmetatable({ classColor = false, healthColor = "low" }, { __index = raid })
 local pet = { classColor = false }
-local profile = { unitframes = { units = { target = target, pet = pet }, party = party, raid = raid }, nameplates = {} }
+local player, forever = {}, true
+FlareUI_UF_Player = {}
+local profile = { unitframes = { units = { player = player, target = target, pet = pet }, party = party, raid = raid }, nameplates = {} }
 FlareUI_UF_Target, FlareUI_UF_Pet, FlareUI_Party = {}, {}, {}
 FlareUI = { db = { profile = profile }, ClassColorsOn = function(db) return db.classColor ~= false end,
+    UFRing = { Plate = function(frame) assert(frame == FlareUI_UF_Player); return forever end },
     UnitFrames = { HealthColorMode = function(db) return db.healthColor end },
     RaidFrames = { PreviewCtx = { TextDb = function() return activeRaid end } },
     BarText = { NameOf = function(fields) return fields.firstname end },
@@ -39,7 +42,8 @@ TRP3_API.configuration.registerHandler = function(key, fn) assert(key == titles.
 values[titles.configKey], values[gl.configKey], values[gc.configKey] = "none", false, false
 local petOption = checkbox("pet_health")
 local raidOption = checkbox("raid_health")
-local elements = { t, g, n, gl, gc, titles, petOption, raidOption }
+local nameBox = checkbox("player_name_box")
+local elements = { t, g, n, gl, gc, titles, petOption, raidOption, nameBox }
 assert(loadfile("SetupHints.lua"))("FlareUI_RP", ns)
 local watchHints = ns.AddSetupHints(elements)
 local function noop() end
@@ -102,6 +106,18 @@ assert(not w.Button.enabled and not opened and not hidden and not note)
 combat = false; w.OnEvent(); row.OnClick()
 assert(opened[1] == FlareUI_UF_Target and opened[2] == "uf" and note.shown)
 EditModeManagerFrame:OnHide(); assert(not note.shown)
+local boxHint = hints[nameBox]
+assert(boxHint.widget.Button.text == "Edit Player Frame" and boxHint.widget.Button.shown)
+boxHint.OnClick()
+assert(opened[1] == FlareUI_UF_Player and opened[2] == "uf" and body.text:find("Look > Class Colour Name Box"))
+player.nameBoxClass = true
+tick(); assert(not boxHint.widget.Button.shown)
+player.nameBoxClass, forever = false, false
+tick(); assert(not boxHint.widget.Button.shown, "other styles have no name box setting")
+forever = true
+tick(); assert(boxHint.widget.Button.shown)
+values[nameBox.configKey] = false
+nameBox.OnClick(); assert(not boxHint.widget.Button.shown)
 assert(not hints[petOption].widget.Button.shown, "the Pet frame has no Class Colours setting")
 pet.healthColor = "health"
 hints[petOption].widget.OnShow()

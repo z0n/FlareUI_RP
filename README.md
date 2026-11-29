@@ -20,6 +20,8 @@ Player names follow each label’s first, last or full name setting. A missing s
 
 RP colours affect the **health bar**. Names inside and above the frame keep FlareUI’s text colour.
 
+In **Forever Style**, enable **Look > Class Colour Name Box** on the Player frame to use your profile colour behind your name. **Combat Glow** keeps priority. Turn off **Use RP Colour for Player Name Box** to keep the class colour independently of your health-bar setting.
+
 For the Pet frame, use **RP Health Bar Colours > Pet**. For other frames, also enable **Look > Class Colours** in FlareUI’s Edit Mode. Health warnings and gradients keep priority.
 
 ### Nameplates

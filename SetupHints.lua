@@ -40,6 +40,18 @@ local function FrameHint(unit)
     return "For RP health colours, select " .. label .. " in Edit Mode and " .. fix .. ".", "edit", unit, "info"
 end
 
+local function PlayerNameBoxHint()
+    local p = Profile()
+    local uf = p and p.unitframes
+    local player = uf and uf.units and uf.units.player
+    if not player or uf.enabled == false or player.enabled == false or player.nameBoxClass then return end
+    local ring = FlareUI.UFRing
+    local frame = _G[ns.directFrames.player]
+    if frame and ring and ring.Plate and ring.Plate(frame) then
+        return "To use your RP colour behind your name, turn on Look > Class Colour Name Box.", "edit", "player", "info"
+    end
+end
+
 local function ActiveNameplates()
     local p, np = Profile(), FlareUI.Nameplates
     if p and p.nameplates and p.nameplates.enabled ~= false and np and np.TypeDB and not np.standDown then return np end
@@ -288,6 +300,8 @@ function ns.AddSetupHints(elements)
         local unit = opt.configKey and opt.configKey:match("^flareui_rp_(%w+)_health$")
         if labels[unit] then
             Hint(elements, i + 1, checks, function() return FrameHint(unit) end, opt)
+        elseif opt.configKey == "flareui_rp_player_name_box" then
+            Hint(elements, i + 1, checks, PlayerNameBoxHint, opt)
         elseif opt.configKey == "flareui_rp_plate_colours" then
             Hint(elements, i + 1, checks, PlateHint, opt)
         elseif opt.configKey == "flareui_rp_plate_guilds" then
