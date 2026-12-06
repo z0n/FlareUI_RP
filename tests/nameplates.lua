@@ -80,7 +80,25 @@ end } }
 AddOn_TotalRP3.Player.GetCurrentUser = function() return AddOn_TotalRP3.Player.CreateFromCharacterID("Me") end
 function strcmputf8i(a, b) return a:lower() == b:lower() and 0 or 1 end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-TRP3_API = { globals = { player_id = "Me" } }
+local onProfileUpdate, pending, latestInfo
+TRP3_API = { globals = { player_id = "Me" }, RegisterCallback = function(_, event, fn)
+    assert(event == "REGISTER_DATA_UPDATED")
+    onProfileUpdate = fn
+end }
+C_Timer = { After = function(_, fn) assert(not pending); pending = fn end }
+local function flush()
+    local fn = assert(pending)
+    pending = nil
+    fn()
+end
+local module = { UpdateNamePlateForUnit = function(_, unit)
+    assert(unit == plate.unit)
+    -- FlareUI receives TRP3's fresh display info and repaints its plate.
+    FlareUI.Nameplates.RP.info[unit] = latestInfo
+    FlareUI.Nameplates.UpdateName(plate)
+    FlareUI.Nameplates.UpdateTitle(plate)
+end }
+FlareUI.Nameplates.RP.Module = function() return module end
 assert(loadfile("Profile.lua"))("FlareUI_RP", ns)
 assert(loadfile("Nameplates.lua"))("FlareUI_RP", ns)
 ns.StartNameplates({ registerConfigKey = function(k, v) if values[k] == nil then values[k] = v end end,
@@ -166,8 +184,12 @@ info.shouldHide = true
 paint(plate); updateTitle(plate)
 assert(plate.name.text == "" and not plate.npcTitle.shown and not label.shown)
 info.shouldHide = false
-FlareUI.Nameplates.RP.info.nameplate1 = nil
 paint(plate); updateTitle(plate)
+assert(label.shown and plate.npcTitle.shown)
+onProfileUpdate(nil, person); assert(not pending, "TRP3 already updates mapped character IDs")
+onProfileUpdate(nil, nil, "deleted-profile")
+onProfileUpdate(nil, nil, "another-profile")
+flush()
 assert(plate.name.red == 0.5 and not plate.npcTitle.shown and not label.shown, "withdrawn data must stay withdrawn")
 FlareUI.Nameplates.RP.info.nameplate1 = info
 info.fullTitleUncropped = "Knight of the Silver Hand || Veteran of the Third War"
@@ -187,6 +209,8 @@ updateTitle(plate)
 assert(plate.npcTitle.text == "Keeper\n|cffff0000Warden|r\nHerald" and label.anchor == plate.npcTitle)
 info.fullTitleUncropped = " || | "
 updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle and not plate.npcTitle.wrap)
+info.fullTitleUncropped = "Knight of the Silver Hand\n"
+updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle and not plate.npcTitle.wrap and plate.name.lift == 0)
 local invisible = "|cffff0000 \194\160\226\128\139|r"
 info.fullTitleUncropped = "Étoile\194\160du Nord | " .. invisible .. " | Warden"
 updateTitle(plate); assert(plate.npcTitle.text == "Étoile\194\160du Nord\nWarden")
@@ -260,4 +284,8 @@ handlers.flareui_rp_companion_titles(nil, true); assert(plate.npcTitle.text == "
 FlareUI.Nameplates.RP.info.nameplate1 = nil
 updateTitle(plate)
 assert(plate.npcTitle.text == gameTitle and not plate.npcTitle.wrap and plate.name.lift == 0)
+latestInfo = { isRoleplayUnit = true }
+onProfileUpdate(nil, nil, "late-companion")
+flush()
+assert(plate.npcTitle.text == "Scout / Tracker" and plate.npcTitle.shown)
 print("PASS: native decorated plate names and colours, title modes, RP guilds, withdrawn and recycled plate data")

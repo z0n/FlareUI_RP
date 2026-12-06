@@ -1,5 +1,5 @@
 -- Missing host helpers on one surface must not hide the other surface's settings.
-local function run(hasNames, hasPlates)
+local function run(hasNames, hasPlates, saved)
     local ns, events, page, hooks = {}, {}, nil, {}
     FlareUI = { UnitFrames = {}, NameAbove = {} }
     local function noop() end
@@ -7,10 +7,14 @@ local function run(hasNames, hasPlates)
         FlareUI.NameAbove.SetName, FlareUI.NameAbove.Get = noop, noop
         FlareUI.UnitFrames.ShowsFullName, FlareUI.UnitFrames.SetNameAbove, FlareUI.UnitDisplayName = noop, noop, noop
     end
-    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, RPColor = noop, RP = {}, byUnit = {} } end
+    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, UpdateTitleLine = noop, UpdateTitle = noop,
+        RPColor = noop, RP = {}, byUnit = {} } end
     TRP3_Addon = {}
+    TRP3_Configuration = saved or {}
     TRP3_API = { GameEvents = {}, RegisterCallback = function(_, k, f) events[k] = f end,
-        configuration = { registerConfigKey = noop, getValue = function() return true end,
+        configuration = { registerConfigKey = function(k, v)
+            if TRP3_Configuration[k] == nil then TRP3_Configuration[k] = v end
+        end, getValue = function(k) return TRP3_Configuration[k] end,
             registerHandler = noop, registerConfigurationPage = function(p)
                 page = p
                 p.frame = { HookScript = noop, IsVisible = function() return false end }
@@ -68,4 +72,13 @@ end
 run(false, true)
 run(true, false)
 run(true, true)
+assert(TRP3_Configuration.flareui_rp_companion_names and TRP3_Configuration.flareui_rp_companion_titles == false)
+for _, mode in ipairs({ "short", "full", "none" }) do
+    local saved = { flareui_rp_unit_names = false, flareui_rp_plate_titles = mode }
+    run(true, true, saved)
+    assert(saved.flareui_rp_companion_names == false and saved.flareui_rp_companion_titles == (mode ~= "none"))
+    saved.flareui_rp_companion_names, saved.flareui_rp_companion_titles = true, false
+    run(true, true, saved)
+    assert(saved.flareui_rp_companion_names and saved.flareui_rp_companion_titles == false)
+end
 print("PASS: independent adapter startup and settings when host helpers are unavailable")

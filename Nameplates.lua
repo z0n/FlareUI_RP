@@ -97,7 +97,7 @@ end
 local titleMarks = "[|l/%->\226\239]"
 local function FullTitleRows(title)
     local mark = title and title:find(titleMarks)
-    if not mark then return title end
+    if not mark then return end
     local rows, start, coloured = {}, 1, false
     while mark do
         local code = title:sub(mark + 1, mark + 1)
@@ -130,11 +130,12 @@ local function FullTitleRows(title)
         end
         mark = title:find(titleMarks, last + 1)
     end
-    if start == 1 then return title end
+    if start == 1 then return end
     local row = strtrim(title:sub(start))
     if HasTitleText(row) then rows[#rows + 1] = row end
-    if #rows > 1 then UnframeRows(rows) end
-    if #rows > 0 then return table.concat(rows, "\n") end
+    if #rows < 2 then return end
+    UnframeRows(rows)
+    return table.concat(rows, "\n")
 end
 
 local wrappedTitles = setmetatable({}, { __mode = "k" })
@@ -163,7 +164,7 @@ local function PaintTitle(p)
         if not splitFullTitles or not label:IsShown() or not np.RPTitle(p) then return end
         title = FullTitleRows(np.RP.info[p.unit].fullTitleUncropped)
         -- No separate roles: preserve TRP3's normal cropping and text.
-        if not title or not title:find("\n", 1, true) then return end
+        if not title then return end
         label:SetWordWrap(true)
         wrappedTitles[label] = true
     else
@@ -212,6 +213,11 @@ function ns.StartNameplates(config, elements)
     hooksecurefunc(np, "UpdateName", PaintGuildColour)
     if np.UpdateTitleLine and np.UpdateTitle then
         local key = "flareui_rp_companion_titles"
+        local saved = TRP3_Configuration
+        if saved and saved[key] == nil then
+            local mode = saved.flareui_rp_plate_titles
+            if mode == "short" or mode == "full" then saved[key] = true end
+        end
         config.registerConfigKey(key, false)
         companionTitles = config.getValue(key)
         config.registerHandler(key, function(_, on) companionTitles = on; Refresh(np.UpdateTitle) end)
@@ -244,6 +250,26 @@ function ns.StartNameplates(config, elements)
     config.registerHandler(memberKey, function(_, on) guildColours = on; Refresh(np.UpdateName) end)
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = memberKey, title = "Colour RP Guild Members",
         help = "Extend FlareUI's Colour Guild Members to friendly players whose RP guild matches yours. Native TRP3 name colours and party and raid colours keep priority." }
+    -- TRP3 updates mapped character IDs itself, but a deletion or late
+    -- companion profile can arrive without a character ID. Request fresh
+    -- display info through its normal callback so FlareUI repaints as usual.
+    local queued
+    TRP3_API.RegisterCallback(TRP3_Addon, "REGISTER_DATA_UPDATED", function(_, id)
+        if queued or not canaccessvalue(id) or id ~= nil or not np.RP.active then return end
+        queued = true
+        C_Timer.After(0, function()
+            queued = nil
+            if not (np.RP.active and (guildColours or guilds or companionTitles or splitFullTitles)) then return end
+            local module = np.RP.Module()
+            if module then
+                Refresh(function(p)
+                    if p.nameOnly and canaccessvalue(p.unit) and p.unit and np.byUnit[p.unit] == p then
+                        module:UpdateNamePlateForUnit(p.unit)
+                    end
+                end)
+            end
+        end)
+    end)
     if guildColours then Refresh(np.UpdateName) end
     if splitFullTitles or companionTitles then Refresh(np.UpdateTitle)
     elseif guilds then Refresh(np.UpdateGuild) end

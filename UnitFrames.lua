@@ -95,6 +95,10 @@ local function StartUnitFrames(config, elements)
     end)
     ns.StartUnitHealth()
     local namesKey = "flareui_rp_companion_names"
+    local saved = TRP3_Configuration
+    if saved and saved[namesKey] == nil and saved.flareui_rp_unit_names == false then
+        saved[namesKey] = false
+    end
     config.registerConfigKey(namesKey, true)
     companionNames = config.getValue(namesKey)
     config.registerHandler(namesKey, function(_, on)
