@@ -10,7 +10,8 @@
 
 On FlareUI’s **Name Only** plates, you can:
 
-- Show a character’s **short or full RP title**, optionally splitting long titles at role separators. Linked companions can show their title when TRP3 supplies RP plate data.
+- Split a player’s **full RP title** at role separators when FlareUI and TRP3 show it under the name.
+- Enable **Show companion titles** to display a linked companion’s profile title.
 - Display their **RP guild**, even without an in-game guild.
 - Highlight **RP guildmates** on friendly plates, even with guild names hidden.
 

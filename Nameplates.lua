@@ -1,5 +1,5 @@
 local _, ns = ...
-local np, guilds, guildColours, titles
+local np, guilds, guildColours, companionTitles
 local splitFullTitles
 
 -- Only extend a plate for which TRP3 currently supplies visible RP data.
@@ -157,29 +157,19 @@ local function PaintTitle(p)
         if p.nameOnly then p.name:SetPoint("CENTER", p.box, "CENTER", 0, 0) end
         wrappedTitles[label] = nil
     end
-    if not (titles and label and Eligible(p) and p.tdb) then return end
-    if not np.TitlesOn(p.tdb, p.kind) then return end
-    local title, profile
-    local full = titles == "full"
+    if not (label and Eligible(p) and p.tdb and np.TitlesOn(p.tdb, p.kind)) then return end
+    local title
     if p.kind == "friendlyPlayer" or p.kind == "enemyPlayer" then
-        if not label:IsShown() and UnitPVPName and not canaccessvalue((UnitPVPName(p.unit))) then return end
-        profile = ns.Profile(p.unit)
-        title = ns.ProfileTitle(profile, titles)
-    else
-        title = ns.CompanionTitle(ns.CompanionData(p.unit))
-    end
-    if full then
-        if not HasTitleText(title) then title = nil
-        elseif splitFullTitles then title = FullTitleRows(title) end
-        if not title and profile then
-            title = ns.ProfileTitle(profile, "short")
-            full = false
-        end
-    end
-    if not title or (not full and not HasTitleText(title)) then return end
-    if full and title:find("\n", 1, true) then
+        if not splitFullTitles or not label:IsShown() or not np.RPTitle(p) then return end
+        title = FullTitleRows(np.RP.info[p.unit].fullTitleUncropped)
+        -- No separate roles: preserve TRP3's normal cropping and text.
+        if not title or not title:find("\n", 1, true) then return end
         label:SetWordWrap(true)
         wrappedTitles[label] = true
+    else
+        if not companionTitles then return end
+        title = ns.CompanionTitle(ns.CompanionData(p.unit))
+        if not HasTitleText(title) then return end
     end
     label:SetText(title)
     if not label:IsShown() then ShowRPLine(label) end
@@ -208,11 +198,10 @@ end
 
 -- The host repaints names and both lines on TRP3 plate callbacks. Repaint
 -- existing plates ourselves when one of our settings changes.
-local function Refresh()
+local function Refresh(update)
     for _, p in pairs(np.byUnit) do
         if p.gamePlate and not p.gamePlate:IsForbidden() then
-            np.UpdateName(p)
-            if np.UpdateTitle then np.UpdateTitle(p) end
+            update(p)
         end
     end
 end
@@ -222,24 +211,21 @@ function ns.StartNameplates(config, elements)
     if not (np and np.UpdateName and np.RP and np.RPColor and np.byUnit) then return end
     hooksecurefunc(np, "UpdateName", PaintGuildColour)
     if np.UpdateTitleLine and np.UpdateTitle then
-        local key = "flareui_rp_plate_titles"
-        config.registerConfigKey(key, "none")
-        local mode = config.getValue(key)
-        titles = mode ~= "none" and mode
-        config.registerHandler(key, function(_, value) titles = value ~= "none" and value; Refresh() end)
-        elements[#elements + 1] = { inherit = "TRP3_ConfigDropDown", configKey = key, title = "RP Titles",
-            widgetName = "FlareUI_RP_ConfigPlateTitles",
-            listContent = { { "Use FlareUI title", "none" }, { "Short title", "short" }, { "Full title", "full" } },
-            help = "Choose which profile title to show on Name Only plates. In FlareUI, select Under the Name > Title for the plate type. Full title uses the short title if the full title is empty. Linked companions use their single title for either choice. If no matching title is available, FlareUI keeps its normal line." }
+        local key = "flareui_rp_companion_titles"
+        config.registerConfigKey(key, false)
+        companionTitles = config.getValue(key)
+        config.registerHandler(key, function(_, on) companionTitles = on; Refresh(np.UpdateTitle) end)
+        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Show companion titles",
+            help = "Show a linked companion's profile title on its Name Only plate. In FlareUI's Plate Setup, select Minor NPC and enable Under the Name > Title." }
         local splitKey = "flareui_rp_split_full_titles"
         config.registerConfigKey(splitKey, true)
         splitFullTitles = config.getValue(splitKey)
         config.registerHandler(splitKey, function(_, on)
             splitFullTitles = on
-            if titles == "full" then Refresh() end
+            Refresh(np.UpdateTitle)
         end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = splitKey, title = "Split full titles into lines",
-            help = "In Full title mode, start a new line at role separators such as a spaced slash. Turn off to keep the profile's separators as written." }
+            help = "Split a player's full title at role separators such as a spaced slash. In TRP3 > Settings > Nameplates, set Customize nameplate subtext to Full Titles or Full Title + Guild Name. In FlareUI, enable Under the Name > Title on the player's Name Only plate." }
         -- The host anchors the guild immediately after painting this title line.
         hooksecurefunc(np, "UpdateTitleLine", PaintTitle)
     end
@@ -247,7 +233,7 @@ function ns.StartNameplates(config, elements)
         local guildKey = "flareui_rp_plate_guilds"
         config.registerConfigKey(guildKey, false)
         guilds = config.getValue(guildKey)
-        config.registerHandler(guildKey, function(_, on) guilds = on; Refresh() end)
+        config.registerHandler(guildKey, function(_, on) guilds = on; Refresh(np.UpdateGuild) end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = guildKey, title = "Use RP Guild Names",
             help = "Show the profile's guild on Name Only player plates. In FlareUI, select Under the Name > Guild for the plate type. Without an RP guild, keep the normal guild line." }
         hooksecurefunc(np, "UpdateGuild", PaintGuild)
@@ -255,8 +241,10 @@ function ns.StartNameplates(config, elements)
     local memberKey = "flareui_rp_plate_guild_colours"
     config.registerConfigKey(memberKey, false)
     guildColours = config.getValue(memberKey)
-    config.registerHandler(memberKey, function(_, on) guildColours = on; Refresh() end)
+    config.registerHandler(memberKey, function(_, on) guildColours = on; Refresh(np.UpdateName) end)
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = memberKey, title = "Colour RP Guild Members",
         help = "Extend FlareUI's Colour Guild Members to friendly players whose RP guild matches yours. Native TRP3 name colours and party and raid colours keep priority." }
-    if titles or guilds or guildColours then Refresh() end
+    if guildColours then Refresh(np.UpdateName) end
+    if splitFullTitles or companionTitles then Refresh(np.UpdateTitle)
+    elseif guilds then Refresh(np.UpdateGuild) end
 end

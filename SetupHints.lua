@@ -22,7 +22,11 @@ local function FrameHint(unit)
     local db = groupFrames[unit] and uf[unit] or (uf.units and uf.units[unit])
     if not db then return end
     local label = labels[unit]
-    if db.enabled == false then return label .. " frames are switched off in FlareUI.", "uf", "settings" end
+    if db.enabled == false then
+        local row = groupFrames[unit] and label .. " Frames" or
+            ((unit == "targettarget" or unit == "focustarget") and label or "Main Frames")
+        return "In FlareUI's Unit Frames settings, enable " .. row .. " and reload.", "uf", "settings"
+    end
     if unit == "party" then db = db[db.style == "raid" and "raid" or "classic"] end
     if unit == "raid" then
         -- The same effective settings that raid tiles read, including size overrides.
@@ -71,7 +75,7 @@ local function VisibilityHint(np, kind)
     else
         local db = Profile().nameplates
         if not db.enemyInCombat and GetCVarBool and not GetCVarBool("nameplateShowEnemies") then
-            return "In Visibility, set Show Enemy Plates to Always or Only in Combat."
+            return "In Visibility, set Show Enemy Plates to Always or In Combat."
         elseif db.enemyPlayers == false then
             return "In Visibility, enable Players under Enemy Types."
         end
@@ -81,7 +85,17 @@ end
 local function LabelHint(key, feature, setting)
     local np = ActiveNameplates()
     if not np then return end
-    local companionTitles = key == "showTitles"
+    if key == "showTitles" then
+        local minor = np.TypeDB("minor")
+        if minor and minor.plate == "name" and minor.showTitles then
+            local picks = FriendlyPicks(np)
+            if picks and picks:sub(3, 3) == "1" then return end
+            if GetCVarBool and GetCVarBool("nameplateShowEnemyMinions")
+                and (Profile().nameplates.enemyInCombat or GetCVarBool("nameplateShowEnemies")) then return end
+            return "For companion titles: in Visibility, enable Minions under Friendly Types.", "np", "visibility"
+        end
+        return "For companion titles, select Minor NPC in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > Title.", "np", "style"
+    end
     local visibility
     for _, kind in ipairs({ "friendlyPlayer", "enemyPlayer" }) do
         local db = np.TypeDB(kind)
@@ -91,19 +105,8 @@ local function LabelHint(key, feature, setting)
             visibility = visibility or hint
         end
     end
-    if companionTitles then
-        local minor = np.TypeDB("minor")
-        if minor and minor.plate == "name" and minor.showTitles then
-            local picks = FriendlyPicks(np)
-            if picks and picks:sub(3, 3) == "1" then return end
-            if GetCVarBool and GetCVarBool("nameplateShowEnemyMinions")
-                and (Profile().nameplates.enemyInCombat or GetCVarBool("nameplateShowEnemies")) then return end
-            visibility = visibility or "In Visibility, enable Minions under Friendly Types."
-        end
-    end
     if visibility then return "For " .. feature .. ": " .. visibility, "np", "visibility" end
-    local types = companionTitles and "Friendly Player, Enemy Player or Minor (companions)" or "Friendly Player or Enemy Player"
-    return "For " .. feature .. ", select " .. types .. " in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
+    return "For " .. feature .. ", select Friendly Player or Enemy Player in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
 end
 
 local function GuildColourHint()
@@ -193,9 +196,7 @@ end
 local function Hint(elements, index, checks, diagnose, option)
     local row = { inherit = "TRP3_ConfigButton", marginLeft = option and option.marginLeft }
     local function State()
-        if not option then return diagnose() end
-        local value = TRP3_API.configuration.getValue(option.configKey)
-        if value and value ~= "none" then return diagnose() end
+        if not option or TRP3_API.configuration.getValue(option.configKey) then return diagnose() end
     end
     local lastMessage
     local function Refresh(checkOnly)
@@ -251,9 +252,7 @@ local function Hint(elements, index, checks, diagnose, option)
         w:SetScript("OnEvent", Refresh)
         Refresh()
     end
-    if option and option.inherit == "TRP3_ConfigDropDown" then
-        TRP3_API.configuration.registerHandler(option.configKey, function() Refresh() end)
-    elseif option then option.OnClick = Refresh end
+    if option then option.OnClick = Refresh end
     checks[#checks + 1] = function() Refresh(true) end
     table.insert(elements, index, row)
 end
@@ -269,8 +268,8 @@ function ns.AddSetupHints(elements)
             Hint(elements, i + 1, checks, PlayerNameBoxHint, opt)
         elseif opt.configKey == "flareui_rp_plate_guilds" then
             Hint(elements, i + 1, checks, function() return LabelHint("showGuild", "RP guild names", "Guild") end, opt)
-        elseif opt.configKey == "flareui_rp_plate_titles" then
-            Hint(elements, i + 1, checks, function() return LabelHint("showTitles", "RP titles", "Title") end, opt)
+        elseif opt.configKey == "flareui_rp_companion_titles" then
+            Hint(elements, i + 1, checks, function() return LabelHint("showTitles", "companion titles", "Title") end, opt)
         elseif opt.configKey == "flareui_rp_plate_guild_colours" then
             Hint(elements, i + 1, checks, GuildColourHint, opt)
         end

@@ -41,7 +41,7 @@ local function run(hasNames, hasPlates)
         if element.inherit == "TRP3_ConfigH1" then section = element.title
         elseif element.configKey then controls[element.configKey] = assert(section) end
     end
-    assert(controls.flareui_rp_unit_names == (hasNames and "Player, Target & Focus" or nil))
+    assert(controls.flareui_rp_companion_names == (hasNames and "Player, Pet, Target & Focus" or nil))
     assert(controls.flareui_rp_plate_guild_colours == (hasPlates and "Nameplates" or nil))
     assert(not controls.flareui_rp_player_health, "unsupported health controls must stay hidden")
     local widgets = {}
@@ -56,12 +56,12 @@ local function run(hasNames, hasPlates)
             assert(plates.arrow.angle == math.pi / 2)
             plates.OnClick()
             assert(plates.arrow.angle == 0)
-            assert(not widgets.flareui_rp_unit_names.shown)
-            widgets["Player, Target & Focus"].OnClick()
-            assert(widgets.flareui_rp_plate_guild_colours.shown and widgets.flareui_rp_unit_names.shown)
-            widgets["Player, Target & Focus"].OnClick()
-            assert(not widgets.flareui_rp_unit_names.shown and widgets.flareui_rp_plate_guild_colours.shown)
-            assert(plates.anchor == widgets["Player, Target & Focus"])
+            assert(not widgets.flareui_rp_companion_names.shown)
+            widgets["Player, Pet, Target & Focus"].OnClick()
+            assert(widgets.flareui_rp_plate_guild_colours.shown and widgets.flareui_rp_companion_names.shown)
+            widgets["Player, Pet, Target & Focus"].OnClick()
+            assert(not widgets.flareui_rp_companion_names.shown and widgets.flareui_rp_plate_guild_colours.shown)
+            assert(plates.anchor == widgets["Player, Pet, Target & Focus"])
         end
     end
 end

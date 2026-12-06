@@ -7,9 +7,11 @@ local plate = { unit = "nameplate1", kind = "friendlyPlayer", gamePlate = { IsFo
     } }
 local info = { isRoleplayUnit = true }
 local nativeName = "|Ticon:16|t (OOC) B"
+local paints = {}
 FlareUI = { Nameplates = { RP = { active = true, info = { nameplate1 = info } }, byUnit = { nameplate1 = plate },
     RPColor = function() return info.shouldColorName and info.color end,
     UpdateName = function(p)
+        paints[#paints + 1] = "name"
         p.name:SetText(info.shouldHide and "" or nativeName)
         p.name:SetTextColor(info.shouldColorName and 0.75 or 0.5)
     end } }
@@ -36,9 +38,18 @@ function FlareUI.Nameplates.TitlesOn(db, kind)
     if db.showTitles == nil then return kind == "friendlyNpc" or kind == "enemyNpc" end
     return db.showTitles
 end
+local fullTitleEnabled = true
+function FlareUI.Nameplates.RPTitle(p)
+    local current = FlareUI.Nameplates.RP.info[p.unit]
+    if current and current.isRoleplayUnit and not current.shouldHide and fullTitleEnabled then
+        return current.fullTitle or current.fullTitleUncropped
+    end
+end
 function FlareUI.Nameplates.UpdateTitleLine(p)
+    paints[#paints + 1] = "title"
     if not p.npcTitle then return end
-    local title = info.fullTitle or gameTitle
+    local player = p.kind == "friendlyPlayer" or p.kind == "enemyPlayer"
+    local title = player and FlareUI.Nameplates.RPTitle(p) or gameTitle
     p.npcTitle.shown = p.nameOnly and FlareUI.Nameplates.TitlesOn(p.tdb, p.kind) and title and canaccessvalue(title)
     if p.npcTitle.shown then p.npcTitle:SetText(title); p.npcTitle:SetTextColor(unpack(parchment)) end
 end
@@ -48,6 +59,7 @@ function FlareUI.Nameplates.UpdateTitle(p)
 end
 function GetGuildInfo() return gameGuild end
 FlareUI.Nameplates.UpdateGuild = function(p)
+    paints[#paints + 1] = "guild"
     if not p.guildName then return end
     p.guildName.shown = p.nameOnly and p.tdb.showGuild and
         (p.kind == "friendlyPlayer" or p.kind == "enemyPlayer") and gameGuild and canaccessvalue(gameGuild)
@@ -63,9 +75,7 @@ function UnitNameUnmodified() return restricted and secret or person end
 TRP3_NameUtil = { GetQualifiedName = function() assert(not restricted and person ~= "Spider"); return person end }
 AddOn_TotalRP3 = { Player = { CreateFromCharacterID = function(id)
     local data = records[id] or {}
-    return { GetCustomGuildMembership = function() return { name = data.guild } end,
-        GetFullTitle = function() return data.title end,
-        GetTitle = function() return data.shortTitle end }
+    return { GetCustomGuildMembership = function() return { name = data.guild } end }
 end } }
 AddOn_TotalRP3.Player.GetCurrentUser = function() return AddOn_TotalRP3.Player.CreateFromCharacterID("Me") end
 function strcmputf8i(a, b) return a:lower() == b:lower() and 0 or 1 end
@@ -73,10 +83,21 @@ function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 TRP3_API = { globals = { player_id = "Me" } }
 assert(loadfile("Profile.lua"))("FlareUI_RP", ns)
 assert(loadfile("Nameplates.lua"))("FlareUI_RP", ns)
-ns.StartNameplates({ registerConfigKey = function(k, v) values[k] = v end,
+ns.StartNameplates({ registerConfigKey = function(k, v) if values[k] == nil then values[k] = v end end,
     getValue = function(k) return values[k] end, registerHandler = function(k, f) handlers[k] = f end }, elements)
 local paint = FlareUI.Nameplates.UpdateName
-assert(not handlers.flareui_rp_plate_names and not handlers.flareui_rp_plate_colours)
+assert(table.concat(paints, ",") == "title,guild", "startup uses the saved title setting")
+for key, expected in pairs({
+    flareui_rp_split_full_titles = "title,guild",
+    flareui_rp_companion_titles = "title,guild",
+    flareui_rp_plate_guilds = "guild",
+    flareui_rp_plate_guild_colours = "name",
+}) do
+    paints = {}
+    handlers[key](nil, not values[key])
+    handlers[key](nil, values[key])
+    assert(table.concat(paints, ",") == expected .. "," .. expected, key)
+end
 person = "B"
 local label = { SetText = plate.name.SetText, SetTextColor = plate.name.SetTextColor,
     IsShown = function(self) return self.shown end, Show = function(self) self.shown = true end,
@@ -131,11 +152,11 @@ function plate.name:SetPoint(point, box, relative, x, y)
     self.lift = y
 end
 plate.tdb.showTitles, plate.tdb.showGuild = true, true
-records.B.title = "  Keeper of the Watch  "
+info.title = "Captain"
 handlers.flareui_rp_plate_guilds(nil, true)
 local updateTitle = FlareUI.Nameplates.UpdateTitle
 updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
-handlers.flareui_rp_plate_titles(nil, "full")
+info.fullTitle = "Keeper of the Watch"; updateTitle(plate)
 assert(plate.npcTitle.text == "Keeper of the Watch" and label.anchor == plate.npcTitle)
 info.shouldColorName, info.color = true, {}
 paint(plate)
@@ -149,46 +170,44 @@ FlareUI.Nameplates.RP.info.nameplate1 = nil
 paint(plate); updateTitle(plate)
 assert(plate.name.red == 0.5 and not plate.npcTitle.shown and not label.shown, "withdrawn data must stay withdrawn")
 FlareUI.Nameplates.RP.info.nameplate1 = info
-records.B.title = "Knight of the Silver Hand || Veteran of the Third War"
+info.fullTitleUncropped = "Knight of the Silver Hand || Veteran of the Third War"
 updateTitle(plate)
 assert(plate.npcTitle.wrap and plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War")
 assert(plate.name.lift == 33 and label.anchor == plate.npcTitle)
 handlers.flareui_rp_split_full_titles(nil, false)
-assert(plate.npcTitle.text == records.B.title and not plate.npcTitle.wrap and plate.name.lift == 0)
+assert(plate.npcTitle.text == info.fullTitle and not plate.npcTitle.wrap and plate.name.lift == 0)
 handlers.flareui_rp_split_full_titles(nil, true)
 assert(plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War" and plate.name.lift == 33)
-handlers.flareui_rp_plate_titles(nil, "none")
+fullTitleEnabled = false; updateTitle(plate)
 assert(plate.npcTitle.wrap == false and not plate.npcTitle.shown and label.anchor == plate.name)
 assert(plate.name.lift == 0)
-handlers.flareui_rp_plate_titles(nil, "full")
-records.B.title = " | Keeper || |   |cffff0000Warden|r|Herald | "
+fullTitleEnabled = true; updateTitle(plate)
+info.fullTitleUncropped = " | Keeper || |   |cffff0000Warden|r|Herald | "
 updateTitle(plate)
 assert(plate.npcTitle.text == "Keeper\n|cffff0000Warden|r\nHerald" and label.anchor == plate.npcTitle)
-records.B.title = " || | "
-updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
-local invisible = "|cffff0000 \194\160\226\128\139|r" -- NBSP and zero-width space
-records.B.title = invisible
-updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
-records.B.title = "Étoile\194\160du Nord | " .. invisible .. " | Warden"
+info.fullTitleUncropped = " || | "
+updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle and not plate.npcTitle.wrap)
+local invisible = "|cffff0000 \194\160\226\128\139|r"
+info.fullTitleUncropped = "Étoile\194\160du Nord | " .. invisible .. " | Warden"
 updateTitle(plate); assert(plate.npcTitle.text == "Étoile\194\160du Nord\nWarden")
-records.B.title = "Wanderer - Alchemist | Half-Elf - Explorer- Keeper -Warden"
+info.fullTitleUncropped = "Wanderer - Alchemist | Half-Elf - Explorer- Keeper -Warden"
 updateTitle(plate)
 assert(plate.npcTitle.text == "Wanderer\nAlchemist\nHalf-Elf\nExplorer- Keeper -Warden")
-records.B.title = "< Explorer >   < Paladin >< Blacksmith >"
+info.fullTitleUncropped = "< Explorer >   < Paladin >< Blacksmith >"
 updateTitle(plate); assert(plate.npcTitle.text == "< Explorer >\n< Paladin >\n< Blacksmith >")
 for _, framed in ipairs({ "< • [ Tanner - Tea Lover - Scavenger ] • >", "• [Tanner - Tea Lover - Scavenger] •" }) do
-    records.B.title = framed
+    info.fullTitleUncropped = framed
     updateTitle(plate); assert(plate.npcTitle.text == "Tanner\nTea Lover\nScavenger")
 end
-records.B.title = "< • [ Tea Lover ] • >"
-updateTitle(plate); assert(plate.npcTitle.text == records.B.title)
-records.B.title = "• [Tanner] • - • [Scavenger] •"
+info.fullTitleUncropped = "< • [ Tea Lover ] • >"
+updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle)
+info.fullTitleUncropped = "• [Tanner] • - • [Scavenger] •"
 updateTitle(plate); assert(plate.npcTitle.text == "• [Tanner] •\n• [Scavenger] •")
-records.B.title = "« ✦✦ {Éclaireur │ 茶師} ✦✦ »"
+info.fullTitleUncropped = "« ✦✦ {Éclaireur │ 茶師} ✦✦ »"
 updateTitle(plate); assert(plate.npcTitle.text == "Éclaireur\n茶師")
-records.B.title = "★ Keeper - Seeker ☆"
+info.fullTitleUncropped = "★ Keeper - Seeker ☆"
 updateTitle(plate); assert(plate.npcTitle.text == "★ Keeper\nSeeker ☆")
-records.B.title = "Érudite - Été"
+info.fullTitleUncropped = "Érudite - Été"
 updateTitle(plate); assert(plate.npcTitle.text == "Érudite\nÉté")
 for _, case in ipairs({
     { "◆ | Tanner | Scavenger | ◆", "Tanner\nScavenger" },
@@ -203,31 +222,22 @@ for _, case in ipairs({
     { "Scout/Ranger / |Hitem:1|hSilver / Gold|h", "Scout/Ranger\n|Hitem:1|hSilver / Gold|h" },
     { "|Hitem:1|hSilver l Gold|h l Locksmith", "|Hitem:1|hSilver l Gold|h\nLocksmith" },
 }) do
-    records.B.title = case[1]
+    info.fullTitleUncropped = case[1]
     updateTitle(plate); assert(plate.npcTitle.text == case[2], case[1])
 end
-records.B.title = "Knight of the Silver Hand │ Veteran of the Third War｜Explorer"
+info.fullTitleUncropped = "Knight of the Silver Hand │ Veteran of the Third War｜Explorer"
 updateTitle(plate); assert(plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War\nExplorer")
-records.B.title = "|Hitem:1|h<First><Second>|h │ Keeper’s Oath > All"
+info.fullTitleUncropped = "|Hitem:1|h<First><Second>|h │ Keeper’s Oath > All"
 updateTitle(plate); assert(plate.npcTitle.text == "|Hitem:1|h<First><Second>|h\nKeeper’s Oath > All")
+info.fullTitle = nil
+fullTitleEnabled = false
 gameTitle = secret; updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
-gameTitle = "Corporal"; records.B.title = " "
-FlareUI.Nameplates.UpdateTitle(plate); assert(plate.npcTitle.text == "Corporal")
-records.B.title = "Keeper"; plate.tdb.showTitles = false; updateTitle(plate); assert(not plate.npcTitle.shown)
-plate.tdb.showTitles = true; updateTitle(plate); assert(plate.npcTitle.text == "Keeper")
-handlers.flareui_rp_plate_titles(nil, "short"); assert(plate.npcTitle.text == "Corporal")
-records.B.shortTitle = invisible; updateTitle(plate); assert(plate.npcTitle.text == "Corporal")
-records.B.shortTitle = "Dame | Keeper - Warden"; FlareUI.Nameplates.UpdateTitle(plate)
-assert(plate.npcTitle.text == records.B.shortTitle)
-handlers.flareui_rp_plate_titles(nil, "full"); assert(plate.npcTitle.text == "Keeper")
-for _, empty in ipairs({ invisible, " || | ", "" }) do
-    records.B.title = empty
-    updateTitle(plate)
-    assert(plate.npcTitle.text == records.B.shortTitle and not plate.npcTitle.wrap)
-end
-handlers.flareui_rp_plate_titles(nil, "none"); assert(plate.npcTitle.text == "Corporal")
+gameTitle = "Corporal"; updateTitle(plate); assert(plate.npcTitle.text == gameTitle)
+fullTitleEnabled, info.fullTitleUncropped = true, nil
+updateTitle(plate); assert(plate.npcTitle.text == gameTitle, "never repeat the short prefix as subtext")
 info.fullTitle = "Native cropped RP title"
-updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle)
+plate.tdb.showTitles = false; updateTitle(plate); assert(not plate.npcTitle.shown)
+plate.tdb.showTitles = true; updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle)
 info.fullTitle = nil
 local owner, linked = "Other-Realm", nil
 function UnitOwnerGUID() return owner end
@@ -241,10 +251,12 @@ TRP3_API.companions = { register = { getCompanionProfile = function(id)
 end } }
 person, plate.kind, gameTitle = "Spider", "minor", "Other's Pet"
 linked = { data = { NA = "Silk", TI = "Scout / Tracker" } }
-handlers.flareui_rp_plate_titles(nil, "short")
+assert(values.flareui_rp_companion_titles == false)
+updateTitle(plate); assert(plate.npcTitle.text == gameTitle)
+handlers.flareui_rp_companion_titles(nil, true)
 assert(plate.npcTitle.text == "Scout / Tracker" and not plate.npcTitle.wrap and not label.shown)
-handlers.flareui_rp_plate_titles(nil, "full")
-assert(plate.npcTitle.text == "Scout\nTracker" and plate.npcTitle.wrap)
+handlers.flareui_rp_companion_titles(nil, false); assert(plate.npcTitle.text == gameTitle)
+handlers.flareui_rp_companion_titles(nil, true); assert(plate.npcTitle.text == "Scout / Tracker")
 FlareUI.Nameplates.RP.info.nameplate1 = nil
 updateTitle(plate)
 assert(plate.npcTitle.text == gameTitle and not plate.npcTitle.wrap and plate.name.lift == 0)

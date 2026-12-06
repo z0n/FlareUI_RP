@@ -29,11 +29,8 @@ local function checkbox(key)
 end
 local t, g = checkbox("target_health"), checkbox("party_health")
 local gl, gc = checkbox("plate_guilds"), checkbox("plate_guild_colours")
-local titles = checkbox("plate_titles")
-titles.inherit = "TRP3_ConfigDropDown"
-local onTitleChange
-TRP3_API.configuration.registerHandler = function(key, fn) assert(key == titles.configKey); onTitleChange = fn end
-values[titles.configKey], values[gl.configKey], values[gc.configKey] = "none", false, false
+local titles = checkbox("companion_titles")
+values[titles.configKey], values[gl.configKey], values[gc.configKey] = false, false, false
 local petOption = checkbox("pet_health")
 local raidOption = checkbox("raid_health")
 local nameBox = checkbox("player_name_box")
@@ -118,6 +115,8 @@ hints[petOption].widget.OnShow()
 assert(hints[petOption].widget.Title.text:find("Tint Health") and not hints[petOption].widget.Title.text:find("Class Colours"))
 hints[petOption].OnClick(); assert(opened[1] == FlareUI_UF_Pet and opened[2] == "uf")
 pet.enabled = false
+hints[petOption].widget.OnShow()
+assert(hints[petOption].widget.Title.text:find("enable Main Frames and reload"))
 hints[petOption].OnClick(); assert(opened[1] == "uf" and opened[2] == "settings")
 target.classColor, target.healthColor = true, "low"
 tick()
@@ -160,9 +159,9 @@ FlareUI_SettingsPanel:OnHide(); assert(not note.shown)
 hints[gl].OnClick(); close:OnClick(); assert(not note.shown)
 local titleHint = hints[titles].widget
 assert(not titleHint.Title.shown)
-values[titles.configKey] = "short"; onTitleChange()
-assert(titleHint.Title.shown and titleHint.Title.text:find("Under the Name > Title"))
-plates.friendlyPlayer.showTitles = true; titleHint.OnShow(); assert(not titleHint.Title.shown)
+values[titles.configKey] = true; titles.OnClick()
+assert(titleHint.Title.shown and titleHint.Title.text:find("Minor NPC") and titleHint.Title.text:find("Under the Name > Title"))
+plates.friendlyPlayer.showTitles = true; titleHint.OnShow(); assert(titleHint.Title.shown)
 assert(labelHint.Title.text:find("Under the Name > Guild") and colourHint.Title.text:find("Colour Guild Members"))
 plates.enemyPlayer.plate, plates.enemyPlayer.showGuild = "name", true
 labelHint.OnShow(); assert(not labelHint.Button.shown and colourHint.Button.shown)
@@ -177,7 +176,7 @@ function GetCVarBool(key)
     assert(key == "nameplateShowEnemies"); return enemies
 end
 plates.minor = { plate = "name", showTitles = true }
-titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Players under Friendly Types"))
+titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 plates.friendlyPlayer.showTitles = false
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 held = "001"
@@ -202,7 +201,7 @@ profile.nameplates.enemyPlayers = false
 plates.friendlyPlayer.showGuild = false
 labelHint.OnShow(); assert(labelHint.Title.shown and labelHint.Title.text:find("Enemy Types"))
 profile.nameplates.enemyInCombat, profile.nameplates.enemyPlayers = false, true
-labelHint.OnShow(); assert(labelHint.Title.shown and labelHint.Title.text:find("Show Enemy Plates"))
+labelHint.OnShow(); assert(labelHint.Title.shown and labelHint.Title.text:find("Show Enemy Plates to Always or In Combat"))
 enemies = true
 labelHint.OnShow(); assert(not labelHint.Button.shown)
 plates.friendlyPlayer.plate = "bar"

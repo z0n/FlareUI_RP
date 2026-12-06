@@ -62,7 +62,7 @@ local function draw(f)
 end
 flush(); draw(party); draw(raid); draw(boss)
 assert(party.Name.text == "A" and party.NameAboveText.text == "A" and party.Health.red == 0.8)
-assert(not handlers.flareui_rp_party_names and not handlers.flareui_rp_raid_names)
+assert(values.flareui_rp_party_health and values.flareui_rp_raid_health)
 assert(raid.Health.red == 0.5 and boss.Health.red == 0.5)
 party.Name:SetText("native RP name")
 local before = lookups

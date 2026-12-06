@@ -829,6 +829,6 @@ function ns.StartMainWindow(config, elements)
         end
     end)
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Use FlareUI Styling",
-        help = "Style the main window, sidebar, page buttons, tabs and group panels. Turn off to restore TRP3's appearance." }
+        help = "Style the main window, sidebar, buttons, tabs and panels. With TRP3: Extended, inventory slot borders follow FlareUI > Bags & Looting > Bags > Skin Item Slots." }
     Refresh()
 end

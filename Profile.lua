@@ -82,12 +82,6 @@ function ns.CompanionColor(data)
     return ParseProfileColor(data and data.NH)
 end
 
-function ns.ProfileTitle(profile, mode)
-    if not profile then return end
-    if mode == "short" then return Trimmed(profile.GetTitle and profile:GetTitle()) end
-    if mode == "full" then return Trimmed(profile.GetFullTitle and profile:GetFullTitle()) end
-end
-
 function ns.SharesProfileGuild(profile)
     local guild = ns.ProfileGuild(profile)
     if not guild then return false end

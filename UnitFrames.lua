@@ -94,8 +94,7 @@ local function StartUnitFrames(config, elements)
         if not sample then Paint(frame) end
     end)
     ns.StartUnitHealth()
-    local namesKey = "flareui_rp_unit_names"
-    -- Preserve the standalone addon's previous behaviour on first install/update.
+    local namesKey = "flareui_rp_companion_names"
     config.registerConfigKey(namesKey, true)
     companionNames = config.getValue(namesKey)
     config.registerHandler(namesKey, function(_, on)
@@ -212,7 +211,7 @@ local function SettingsSections(config, elements)
             elements[#elements + 1] = row
         end
     end
-    Add("Player, Target & Focus", StartUnitFrames)
+    Add("Player, Pet, Target & Focus", StartUnitFrames)
     Add("Party & Raid", ns.StartGroupFrames)
     Add("Nameplates", ns.StartNameplates)
     Add("TRP3 Bar Appearance", ns.StartToolbar)
