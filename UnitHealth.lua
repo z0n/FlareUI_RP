@@ -28,23 +28,25 @@ function ns.ReadHealthColor(unit, state)
     s.companion = nil
     if not state and not profile then
         data, nextID = ns.CompanionData(unit)
-        local color = ns.CompanionColor(data, false)
+        local color = ns.CompanionColor(data)
         if color then nr, ng, nb = color:GetRGB(); s.companion = true end
     end
     if nr ~= s.r or ng ~= s.g or nb ~= s.b then s.curve = nil end
     s.r, s.g, s.b, s.id = nr, ng, nb, nextID
-    return profile, data
+    return data
 end
 
-local function LowColor(tint, unit, s)
-    if not s.curve then
+local function TintedColor(tint, unit, s, mode)
+    if not s.curve or s.curveMode ~= mode then
         -- Keep one curve, rather than adding arbitrary profile RGBs to the
         -- host's permanent class-palette cache. Blizzard evaluates secret HP.
         local curve = C_CurveUtil.CreateColorCurve()
-        curve:SetType(Enum.LuaCurveType.Step)
+        local gradient = mode == "health"
+        curve:SetType(gradient and Enum.LuaCurveType.Linear or Enum.LuaCurveType.Step)
         curve:AddPoint(0, CreateColor(tint.RED[1], tint.RED[2], tint.RED[3], 1))
-        curve:AddPoint(tint.AT, CreateColor(s.r, s.g, s.b, 1))
-        s.curve = curve
+        if gradient then curve:AddPoint(0.5, CreateColor(tint.YELLOW[1], tint.YELLOW[2], tint.YELLOW[3], 1)) end
+        curve:AddPoint(gradient and 1 or tint.AT, CreateColor(s.r, s.g, s.b, 1))
+        s.curve, s.curveMode = curve, mode
     end
     return tint.CurveRGB(unit, s.curve)
 end
@@ -69,7 +71,8 @@ function ns.ApplyHealth(frame, unit, db, s, enabled)
     local player, connected, tapped = UnitIsPlayer(unit), UnitIsConnected(unit), UnitIsTapDenied(unit)
     if not canaccessallvalues(player, connected, tapped) then return end
     local mode = uf.HealthColorMode(db)
-    if enabled and s.r and (unit == "pet" or FlareUI.ClassColorsOn(db)) and mode ~= "health" then
+    local classOn = FlareUI.ClassColorsOn(db)
+    if enabled and s.r and (unit == "pet" or classOn) and (mode ~= "health" or (player and classOn)) then
         local matches
         if connected and not tapped and canaccessallvalues(UnitNameUnmodified(unit)) then
             if player and not s.companion then matches = TRP3_NameUtil.GetQualifiedName(unit) == s.id
@@ -80,8 +83,8 @@ function ns.ApplyHealth(frame, unit, db, s, enabled)
                 frame.Health:SetStatusBarColor(s.r, s.g, s.b)
                 s.applied = true
                 return
-            elseif mode == "low" and uf.HealthTint and C_CurveUtil and UnitHealthPercent then
-                local ok, cr, cg, cb = pcall(LowColor, uf.HealthTint, unit, s)
+            elseif uf.HealthTint and C_CurveUtil and UnitHealthPercent then
+                local ok, cr, cg, cb = pcall(TintedColor, uf.HealthTint, unit, s, mode)
                 if ok then
                     frame.Health:SetStatusBarColor(cr, cg, cb)
                     s.applied = true
@@ -91,7 +94,7 @@ function ns.ApplyHealth(frame, unit, db, s, enabled)
         end
     end
     if s.applied then
-        frame.Health:SetStatusBarColor(uf.HealthBarColor(unit, FlareUI.ClassColorsOn(db), db))
+        frame.Health:SetStatusBarColor(uf.HealthBarColor(unit, classOn, db))
         s.applied = nil
     end
 end

@@ -22,24 +22,18 @@ local function Trimmed(name)
     end
 end
 
-local function ParseProfileColor(value, forDisplay)
+local function ParseProfileColor(value)
     local hex = Trimmed(value)
     if not hex then return end
     local length = #hex - (hex:sub(1, 1) == "#" and 1 or 0)
     -- TRP3 parses a leading hex colour even when the field contains trailing junk.
     if (length ~= 3 and length ~= 4 and length ~= 6 and length ~= 8) or not hex:match("^#?%x+$") then return end
-    local color = TRP3_API.ParseColorFromHexString(hex)
-    if color and forDisplay then return TRP3_API.GenerateReadableColor(color, TRP3_API.Colors.Black) end
-    return color
+    return TRP3_API.ParseColorFromHexString(hex)
 end
 
-function ns.PlayerColor(profile, forDisplay)
+function ns.ProfileColor(profile)
     local characteristics = profile and profile:GetCharacteristics()
-    return characteristics and ParseProfileColor(characteristics.CH, forDisplay)
-end
-
-function ns.ProfileColor(profile, forDisplay)
-    local color = ns.PlayerColor(profile, forDisplay)
+    local color = characteristics and ParseProfileColor(characteristics.CH)
     if color then return color:GetRGB() end
 end
 
@@ -84,8 +78,8 @@ end
 
 function ns.CompanionName(data) return Trimmed(data and data.NA) end
 function ns.CompanionTitle(data) return Trimmed(data and data.TI) end
-function ns.CompanionColor(data, forDisplay)
-    return ParseProfileColor(data and data.NH, forDisplay)
+function ns.CompanionColor(data)
+    return ParseProfileColor(data and data.NH)
 end
 
 function ns.ProfileTitle(profile, mode)
@@ -99,20 +93,4 @@ function ns.SharesProfileGuild(profile)
     if not guild then return false end
     local own = ns.ProfileGuild(AddOn_TotalRP3.Player.GetCurrentUser())
     return own and strcmputf8i(own, guild) == 0
-end
-
--- Match FlareUI's UnitDisplayName argument, including the surname-only pick.
-function ns.NameFormat(pick)
-    return pick == "lastname" and "lastname" or pick == "fullname"
-end
-
-function ns.ProfileName(profile, full)
-    if not profile then return end
-    local name
-    if full == "lastname" then
-        name = profile:GetLastName()
-        if not name or name == "" then name = profile:GetFirstName() end
-    elseif full then name = profile:GetFullName()
-    else name = profile:GetFirstName() end
-    if name and name ~= "" then return name end
 end

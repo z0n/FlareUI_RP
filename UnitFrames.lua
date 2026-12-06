@@ -1,41 +1,52 @@
 local _, ns = ...
 
-local function DisplayName(unit, full, profile, companionName)
-    local name = companionName or ns.ProfileName(profile, full)
-    if name then return name end
-    -- Pass the host's fallback through without comparing secret name strings.
-    return FlareUI.UnitDisplayName(unit, nil, full)
+local rankMarks = { rare = "R", rareelite = "R+", elite = "+" }
+
+local function SetAboveName(label, name, unit, levels)
+    local na = FlareUI.NameAbove
+    if levels and levels.showLevel and na.LevelText then
+        local level = FlareUI.UnitShownLevel(unit)
+        if not canaccessvalue(level) then label:SetFormattedText("%s %s", level, name); return end
+        if type(level) == "number" then
+            local rank = UnitClassification(unit)
+            local mark = canaccessvalue(rank) and rankMarks[rank]
+            local color = level > 0 and FlareUI.UnitLevelColor(unit, level)
+            label:SetFormattedText("%s%s", na.LevelText(level, color, levels.icons, mark), name)
+            return
+        end
+    end
+    label:SetText(name)
 end
 
-local function Paint(frame, restoreNames)
+local companionNames
+local namedFrames = {}
+local function Paint(frame)
     local unit = ns.DirectUnit(frame)
     if not unit or not frame.Name or not ns.DirectExists(unit) or (FlareUI.EditPreviewing and FlareUI.EditPreviewing()) then return end
-    local rp, data
+    local data
     if ns.unitHealthActive and ns.healthEnabled[unit] then
-        rp, data = ns.ReadHealthColor(unit)
+        data = ns.ReadHealthColor(unit)
         ns.PaintHealth(frame, unit)
-    elseif ns.namesEnabled then
-        rp = ns.Profile(unit)
-        if not rp then data = ns.CompanionData(unit) end
+    elseif companionNames then
+        data = ns.CompanionData(unit)
     end
-    if not ns.namesEnabled and not restoreNames then return end
-    local full = FlareUI.UnitFrames.ShowsFullName(frame)
-    if not ns.namesEnabled then rp = nil end
-    local companionName = ns.namesEnabled and ns.CompanionName(data)
-    local name = DisplayName(unit, full, rp, companionName)
+    local name = companionNames and ns.CompanionName(data)
+    if not name and not namedFrames[frame] then return end
+    namedFrames[frame] = name and true or nil
+    local units = FlareUI.db.profile.unitframes.units
+    local settings = units[unit]
+    local levels = settings and settings.showLevel and not (FlareUI.UFRing and FlareUI.UFRing.Applies(frame)) and settings
+    if not name then
+        -- A setting/profile change withdrew our name between host paints.
+        local native = FlareUI.UnitDisplayName(unit, nil, FlareUI.UnitFrames.ShowsFullName(frame))
+        if canaccessvalue(native) and not native then native = "" end
+        frame.Name:SetText(native)
+        FlareUI.NameAbove.SetName(frame, settings, unit, levels, true)
+        return
+    end
     frame.Name:SetText(name)
-
     local above = frame.NameAboveText
-    if not above or not above:IsShown() or not FlareUI.NameAbove.Get then return end
-    local profile = FlareUI.db and FlareUI.db.profile
-    local units = profile and profile.unitframes and profile.unitframes.units
-    local settings = units and units[unit]
-    local slot, kind = FlareUI.NameAbove.Get(settings)
-    if not slot then return end
-    local aboveFull = ns.NameFormat(kind)
-    if aboveFull ~= full then name = DisplayName(unit, aboveFull, rp, companionName) end
-    local levels = settings.showLevel and not (FlareUI.UFRing and FlareUI.UFRing.Applies(frame)) and settings
-    ns.SetAboveName(above, name, unit, levels, true)
+    if above and above:IsShown() and FlareUI.NameAbove.Get(settings) then SetAboveName(above, name, unit, levels) end
 end
 
 local nameBoxEnabled, nameBoxApplied
@@ -61,8 +72,8 @@ local function RefreshNameBox()
 end
 
 local queued
-local function PaintAll(restoreNames)
-    for _, frameName in pairs(ns.directFrames) do Paint(_G[frameName], restoreNames) end
+local function PaintAll()
+    for _, frameName in pairs(ns.directFrames) do Paint(_G[frameName]) end
 end
 local function Refresh()
     if queued then return end
@@ -75,7 +86,8 @@ local function Refresh()
 end
 
 local function StartUnitFrames(config, elements)
-    if not (FlareUI.NameAbove and FlareUI.UnitFrames and FlareUI.UnitFrames.SetNameAbove
+    if not (FlareUI.NameAbove and FlareUI.NameAbove.SetName and FlareUI.NameAbove.Get
+        and FlareUI.UnitFrames and FlareUI.UnitFrames.SetNameAbove
         and FlareUI.UnitFrames.ShowsFullName and FlareUI.UnitDisplayName) then return end
     -- UpdateName calls this even when the optional above-frame label doesn't exist.
     hooksecurefunc(FlareUI.UnitFrames, "SetNameAbove", function(frame, sample)
@@ -85,10 +97,10 @@ local function StartUnitFrames(config, elements)
     local namesKey = "flareui_rp_unit_names"
     -- Preserve the standalone addon's previous behaviour on first install/update.
     config.registerConfigKey(namesKey, true)
-    ns.namesEnabled = config.getValue(namesKey)
+    companionNames = config.getValue(namesKey)
     config.registerHandler(namesKey, function(_, on)
-        ns.namesEnabled = on
-        PaintAll(not on)
+        companionNames = on
+        PaintAll()
     end)
     local function HealthSetting(key, unit)
         config.registerConfigKey(key, true)
@@ -102,8 +114,8 @@ local function StartUnitFrames(config, elements)
             ns.PaintHealth(frame, unit)
         end)
     end
-    elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = namesKey, title = "Use RP Names",
-        help = "Use player and linked companion names on Player, Pet, Target, Focus, Target of Target and Target of Focus. FlareUI still controls which names appear." }
+    elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = namesKey, title = "Use linked companion names",
+        help = "Use linked companion names on the pet, target and focus frames and their targets. FlareUI handles player names." }
     local hasNameBox = FlareUI.UFRing and FlareUI.UFRing.FightStrip and FlareUI.EditPreviewing
     if hasNameBox or ns.unitHealthActive then
         elements[#elements + 1] = { inherit = "TRP3_ConfigH1", title = "RP Colours" }

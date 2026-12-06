@@ -4,9 +4,10 @@ local function run(hasNames, hasPlates)
     FlareUI = { UnitFrames = {}, NameAbove = {} }
     local function noop() end
     if hasNames then
+        FlareUI.NameAbove.SetName, FlareUI.NameAbove.Get = noop, noop
         FlareUI.UnitFrames.ShowsFullName, FlareUI.UnitFrames.SetNameAbove, FlareUI.UnitDisplayName = noop, noop, noop
     end
-    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, LevelPrefix = noop } end
+    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, RPColor = noop, RP = {}, byUnit = {} } end
     TRP3_Addon = {}
     TRP3_API = { GameEvents = {}, RegisterCallback = function(_, k, f) events[k] = f end,
         configuration = { registerConfigKey = noop, getValue = function() return true end,
@@ -41,7 +42,7 @@ local function run(hasNames, hasPlates)
         elseif element.configKey then controls[element.configKey] = assert(section) end
     end
     assert(controls.flareui_rp_unit_names == (hasNames and "Player, Target & Focus" or nil))
-    assert(controls.flareui_rp_plate_names == (hasPlates and "Nameplates" or nil))
+    assert(controls.flareui_rp_plate_guild_colours == (hasPlates and "Nameplates" or nil))
     assert(not controls.flareui_rp_player_health, "unsupported health controls must stay hidden")
     local widgets = {}
     for _, row in ipairs(page.elements) do
@@ -57,9 +58,9 @@ local function run(hasNames, hasPlates)
             assert(plates.arrow.angle == 0)
             assert(not widgets.flareui_rp_unit_names.shown)
             widgets["Player, Target & Focus"].OnClick()
-            assert(widgets.flareui_rp_plate_names.shown and widgets.flareui_rp_unit_names.shown)
+            assert(widgets.flareui_rp_plate_guild_colours.shown and widgets.flareui_rp_unit_names.shown)
             widgets["Player, Target & Focus"].OnClick()
-            assert(not widgets.flareui_rp_unit_names.shown and widgets.flareui_rp_plate_names.shown)
+            assert(not widgets.flareui_rp_unit_names.shown and widgets.flareui_rp_plate_guild_colours.shown)
             assert(plates.anchor == widgets["Player, Target & Focus"])
         end
     end

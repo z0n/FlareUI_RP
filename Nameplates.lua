@@ -1,18 +1,20 @@
 local _, ns = ...
-local np, names, colours, guilds, guildColours, titles
-local seen = setmetatable({}, { __mode = "k" })
+local np, guilds, guildColours, titles
+local splitFullTitles
 
--- Run after the host has restored this plate's current name and colour.
--- Track the widget, never profile data by reusable nameplate token.
-local function Live(p)
-    return p.gamePlate and not p.gamePlate:IsForbidden() and canaccessvalue(p.unit) and p.unit
+-- Only extend a plate for which TRP3 currently supplies visible RP data.
+local function Eligible(p)
+    if not (p.nameOnly and not p.hiddenPlate and not p.unitHidden and p.gamePlate and not p.gamePlate:IsForbidden() and canaccessvalue(p.unit) and p.unit
+        and np.byUnit[p.unit] == p and np.RP.active) then return false end
+    local info = np.RP.info[p.unit]
+    return info and info.isRoleplayUnit and not info.shouldHide
 end
 
 -- Use the reason for FlareUI's colour, not its RGB: class and group palettes
 -- can have identical values. An unset raid option inherits the party option.
-local function CanRecolourName(p)
+local function PaintGuildColour(p)
     local db = p.tdb
-    if not db or not (p.nameOnly or db.nameClassColor) then return false end
+    if not (guildColours and db and db.guildColor and p.kind == "friendlyPlayer" and Eligible(p)) or np.RPColor(p) then return end
     local member
     if IsInRaid() then
         local raid = db.raidColor
@@ -21,102 +23,19 @@ local function CanRecolourName(p)
     elseif db.groupColor then
         member = UnitInParty(p.unit)
     end
-    if not canaccessvalue(member) or member then return false end
-    if p.nameOnly and db.guildColor and p.kind == "friendlyPlayer" and UnitIsInMyGuild then
+    if not canaccessvalue(member) or member then return end
+    if UnitIsInMyGuild then
         local guild = UnitIsInMyGuild(p.unit)
-        if not canaccessvalue(guild) or guild then return false end
+        if not canaccessvalue(guild) or guild then return end
     end
-    return true
-end
-
-local function SetName(label, name, prefix)
-    if not name then return end
-    if prefix then label:SetFormattedText("%s%s", prefix, name) else label:SetText(name) end
-end
-
-local function PaintNameColour(p, above, liftBarName, color)
-    if not color then return end
-    local r, g, b = color:GetRGB()
-    if above then p.aboveName:SetTextColor(r, g, b) end
-    if not p.nameSlot then return end
-    local lift = liftBarName and np.C and np.C.NAME_LIFT
-    if lift then
-        if canaccessallvalues(r, g, b) then
-            r, g, b = r + (1 - r) * lift, g + (1 - g) * lift, b + (1 - b) * lift
-        else
-            r, g, b = 1, 1, 1
-        end
+    if not ns.SharesProfileGuild(ns.Profile(p.unit)) then return end
+    -- Same as Bar must not replace this guild colour on the next bar update.
+    p.nameFollowsBar = nil
+    local color = ChatTypeInfo.GUILD
+    p.name:SetTextColor(color.r, color.g, color.b)
+    if p.aboveKind and p.aboveName and p.aboveName:IsShown() then
+        p.aboveName:SetTextColor(color.r, color.g, color.b)
     end
-    p.name:SetTextColor(r, g, b)
-end
-
-local function Paint(p)
-    if not Live(p) then return end
-    seen[p] = true
-    if not (names or colours or guildColours) then return end
-    local above = p.aboveKind and p.aboveName and p.aboveName:IsShown()
-    if not (above or p.nameSlot) then return end
-    local player = UnitIsPlayer(p.unit)
-    if not canaccessvalue(player) then return end
-    if not player then
-        local canColour = colours and (p.nameOnly or (p.tdb and p.tdb.nameClassColor))
-        if not (names or canColour) then return end
-        local data = ns.CompanionData(p.unit)
-        if not data then return end
-        local name = names and ns.CompanionName(data)
-        if name then
-            local prefix = p.levelFollow and np.LevelPrefix(p.unit)
-            if p.nameSlot then SetName(p.name, name, prefix) end
-            if above then SetName(p.aboveName, name, prefix) end
-        end
-        if canColour then
-            -- FlareUI only records aboveColor for players. Mirror its full-plate
-            -- bar-mode check for companions, keeping the above-name unlightened.
-            local mode = p.tdb and p.tdb.healthColor
-            local lift = not p.nameOnly and mode ~= "health" and mode ~= "reaction" and mode ~= "off"
-            PaintNameColour(p, above, lift, ns.CompanionColor(data, true))
-        end
-        return
-    end
-    local checkGuild = guildColours and p.kind == "friendlyPlayer" and p.nameOnly and p.tdb and p.tdb.guildColor and UnitIsInMyGuild
-    local canColour = (colours or checkGuild) and CanRecolourName(p)
-    if not (names or canColour) then return end
-    local profile = ns.Profile(p.unit)
-    if not profile then return end
-    if names then
-        local prefix = p.levelFollow and np.LevelPrefix(p.unit)
-        if p.nameSlot then SetName(p.name, ns.ProfileName(profile, p.nameFull), prefix) end
-        if above then SetName(p.aboveName, ns.ProfileName(profile, ns.NameFormat(p.aboveKind)), prefix) end
-    end
-    if not canColour then return end
-    if checkGuild and ns.SharesProfileGuild(profile) then
-        local g = ChatTypeInfo and ChatTypeInfo.GUILD
-        local r, green, b = g and g.r or 0.25, g and g.g or 1, g and g.b or 0.25
-        if p.nameSlot then p.name:SetTextColor(r, green, b) end
-        if above then p.aboveName:SetTextColor(r, green, b) end
-        return
-    end
-    if not colours then return end
-    local _, class = UnitClass(p.unit)
-    if not (canaccessvalue(class) and class and C_ClassColor.GetClassColor(class)) then return end
-    PaintNameColour(p, above, p.aboveColor, ns.PlayerColor(profile, true))
-end
-
-local function PaintBar(p)
-    if not Live(p) then return end
-    seen[p] = true
-    if not colours or p.nameOnly or not p.tdb or p.tdb.healthColor ~= "class" or p.threatRGB then return end
-    -- UpdateColor has just painted this unit. Leave a restricted host colour alone.
-    if not p.barKnown then return end
-    local tapped, connected = UnitIsTapDenied(p.unit), UnitIsConnected(p.unit)
-    if not canaccessallvalues(tapped, connected) or tapped or not connected then return end
-    if p.tdb.colorFocus and p.gamePlate == C_NamePlate.GetNamePlateForUnit("focus") then return end
-    local player = UnitIsPlayer(p.unit)
-    if not canaccessvalue(player) then return end
-    local color
-    if player then color = ns.PlayerColor(ns.Profile(p.unit), false)
-    elseif not np.MobRGB(p.unit, p.tdb) then color = ns.CompanionColor(ns.CompanionData(p.unit), false) end
-    if color then np.BarColor(p, color:GetRGB()) end
 end
 
 -- strtrim handles ordinary spaces. Check a copy for common invisible UTF-8
@@ -229,8 +148,7 @@ local function ShowRPLine(label)
 end
 
 local function PaintTitle(p)
-    if not Live(p) then return end
-    seen[p] = true
+    if not p.gamePlate or p.gamePlate:IsForbidden() then return end
     local label = p.npcTitle
     -- The host creates a no-wrap label. Restore that setting before any
     -- fallback, including a reused plate that now belongs to an NPC.
@@ -239,7 +157,7 @@ local function PaintTitle(p)
         if p.nameOnly then p.name:SetPoint("CENTER", p.box, "CENTER", 0, 0) end
         wrappedTitles[label] = nil
     end
-    if not (titles and label and p.nameOnly and p.tdb) then return end
+    if not (titles and label and Eligible(p) and p.tdb) then return end
     if not np.TitlesOn(p.tdb, p.kind) then return end
     local title, profile
     local full = titles == "full"
@@ -251,7 +169,8 @@ local function PaintTitle(p)
         title = ns.CompanionTitle(ns.CompanionData(p.unit))
     end
     if full then
-        title = HasTitleText(title) and FullTitleRows(title)
+        if not HasTitleText(title) then title = nil
+        elseif splitFullTitles then title = FullTitleRows(title) end
         if not title and profile then
             title = ns.ProfileTitle(profile, "short")
             full = false
@@ -272,10 +191,8 @@ local function PaintTitle(p)
 end
 
 local function PaintGuild(p)
-    if not Live(p) then return end
-    seen[p] = true
     local label = p.guildName
-    if not (guilds and label and p.nameOnly and p.tdb and p.tdb.showGuild) then return end
+    if not (guilds and label and Eligible(p) and p.tdb and p.tdb.showGuild) then return end
     if p.kind ~= "friendlyPlayer" and p.kind ~= "enemyPlayer" then return end
     -- Stock hides both absent and restricted guilds. Only fill the former.
     if not label:IsShown() and not canaccessvalue((GetGuildInfo(p.unit))) then return end
@@ -289,71 +206,40 @@ local function PaintGuild(p)
     end
 end
 
-local function NeedsRefresh(unit, ids)
-    if not ids then return true end
-    -- Resolve at flush time: a plate may have changed units since the event.
-    -- With no readable identity, let FlareUI restore its current display.
-    local id = ns.CharacterID(unit) or ns.CompanionID(unit)
-    return not id or ids[id]
-end
-
-local function Refresh(refreshBars, ids, restoreTitles)
-    for p in pairs(seen) do
-        local unit = Live(p)
-        if not unit then
-            seen[p] = nil
-        elseif NeedsRefresh(unit, ids) then
+-- The host repaints names and both lines on TRP3 plate callbacks. Repaint
+-- existing plates ourselves when one of our settings changes.
+local function Refresh()
+    for _, p in pairs(np.byUnit) do
+        if p.gamePlate and not p.gamePlate:IsForbidden() then
             np.UpdateName(p)
-            if titles or restoreTitles then np.UpdateTitle(p)
-            elseif np.UpdateGuild then
-                np.UpdateGuild(p)
-            end
-            if refreshBars and np.UpdateColor and np.BarColor then np.UpdateColor(p) end
+            if np.UpdateTitle then np.UpdateTitle(p) end
         end
     end
 end
 
-local queued
-local function Queue(id)
-    if not (names or colours or guilds or guildColours or titles) then return end
-    local scheduled = queued ~= nil
-    if not id then queued = true
-    elseif queued ~= true then
-        queued = queued or {}
-        queued[id] = true
-    end
-    if scheduled then return end
-    C_Timer.After(0, function()
-        local batch = queued
-        queued = nil
-        if names or colours or guilds or guildColours or titles then Refresh(colours, batch ~= true and batch or nil) end
-    end)
-end
-
 function ns.StartNameplates(config, elements)
     np = FlareUI.Nameplates
-    if not (np and np.UpdateName and np.LevelPrefix) then return end
-    local nameKey, colourKey = "flareui_rp_plate_names", "flareui_rp_plate_colours"
-    config.registerConfigKey(nameKey, true)
-    config.registerConfigKey(colourKey, true)
-    names, colours = config.getValue(nameKey), config.getValue(colourKey)
-    config.registerHandler(nameKey, function(_, on) names = on; Refresh(false) end)
-    config.registerHandler(colourKey, function(_, on) colours = on; Refresh(true) end)
-    elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = nameKey, title = "Use RP Names",
-        help = "Use player or linked companion RP names on or above the plate. Player names follow each label's name format." }
-    elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = colourKey, title = "Use RP Colours",
-        help = "Use profile colours for player and linked companion names on Name Only plates. On full plates, enable Colour Names by Class for names and choose Class & Reaction for health bars. Group colours and health warnings keep priority." }
-    hooksecurefunc(np, "UpdateName", Paint)
+    if not (np and np.UpdateName and np.RP and np.RPColor and np.byUnit) then return end
+    hooksecurefunc(np, "UpdateName", PaintGuildColour)
     if np.UpdateTitleLine and np.UpdateTitle then
         local key = "flareui_rp_plate_titles"
         config.registerConfigKey(key, "none")
         local mode = config.getValue(key)
         titles = mode ~= "none" and mode
-        config.registerHandler(key, function(_, value) titles = value ~= "none" and value; Refresh(false, nil, true) end)
+        config.registerHandler(key, function(_, value) titles = value ~= "none" and value; Refresh() end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigDropDown", configKey = key, title = "RP Titles",
             widgetName = "FlareUI_RP_ConfigPlateTitles",
-            listContent = { { "No RP titles", "none" }, { "Short title", "short" }, { "Full title", "full" } },
+            listContent = { { "Use FlareUI title", "none" }, { "Short title", "short" }, { "Full title", "full" } },
             help = "Choose which profile title to show on Name Only plates. In FlareUI, select Under the Name > Title for the plate type. Full title uses the short title if the full title is empty. Linked companions use their single title for either choice. If no matching title is available, FlareUI keeps its normal line." }
+        local splitKey = "flareui_rp_split_full_titles"
+        config.registerConfigKey(splitKey, true)
+        splitFullTitles = config.getValue(splitKey)
+        config.registerHandler(splitKey, function(_, on)
+            splitFullTitles = on
+            if titles == "full" then Refresh() end
+        end)
+        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = splitKey, title = "Split full titles into lines",
+            help = "In Full title mode, start a new line at role separators such as a spaced slash. Turn off to keep the profile's separators as written." }
         -- The host anchors the guild immediately after painting this title line.
         hooksecurefunc(np, "UpdateTitleLine", PaintTitle)
     end
@@ -361,29 +247,16 @@ function ns.StartNameplates(config, elements)
         local guildKey = "flareui_rp_plate_guilds"
         config.registerConfigKey(guildKey, false)
         guilds = config.getValue(guildKey)
-        config.registerHandler(guildKey, function(_, on) guilds = on; Refresh(false) end)
+        config.registerHandler(guildKey, function(_, on) guilds = on; Refresh() end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = guildKey, title = "Use RP Guild Names",
             help = "Show the profile's guild on Name Only player plates. In FlareUI, select Under the Name > Guild for the plate type. Without an RP guild, keep the normal guild line." }
         hooksecurefunc(np, "UpdateGuild", PaintGuild)
     end
-    if np.UpdateColor and np.BarColor then hooksecurefunc(np, "UpdateColor", PaintBar) end
     local memberKey = "flareui_rp_plate_guild_colours"
     config.registerConfigKey(memberKey, false)
     guildColours = config.getValue(memberKey)
-    config.registerHandler(memberKey, function(_, on) guildColours = on; Refresh(false) end)
+    config.registerHandler(memberKey, function(_, on) guildColours = on; Refresh() end)
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = memberKey, title = "Colour RP Guild Members",
-        help = "Extend FlareUI's Colour Guild Members to friendly players whose RP guild matches yours. Party and raid colours keep priority." }
-    TRP3_API.RegisterCallback(TRP3_Addon, "REGISTER_DATA_UPDATED", function(_, id)
-        if not canaccessvalue(id) or type(id) ~= "string" or id == "" then Queue()
-        elseif guildColours and TRP3_API.globals and id == TRP3_API.globals.player_id then Queue()
-        else Queue(id) end
-    end)
-    local function QueueAll() Queue() end
-    for _, event in ipairs({ "REGISTER_PROFILES_LOADED", "REGISTER_PROFILE_DELETED" }) do
-        TRP3_API.RegisterCallback(TRP3_Addon, event, QueueAll)
-    end
-    TRP3_API.RegisterCallback(TRP3_Addon, "CONFIGURATION_CHANGED", function(_, key)
-        if colours and key == "color_contrast_level" then Queue() end
-    end)
-    TRP3_API.RegisterCallback(TRP3_API.GameEvents, "PLAYER_REGEN_ENABLED", QueueAll)
+        help = "Extend FlareUI's Colour Guild Members to friendly players whose RP guild matches yours. Native TRP3 name colours and party and raid colours keep priority." }
+    if titles or guilds or guildColours then Refresh() end
 end

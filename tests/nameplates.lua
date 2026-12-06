@@ -1,44 +1,28 @@
-local ns, callbacks, handlers, values, elements = {}, {}, {}, {}, {}
-local queued, person, restricted = nil, "A", false
-local namesPainted, barsPainted = 0, 0
-local stockRed = 0.4
-local plate = { unit = "nameplate1", gamePlate = { IsForbidden = function() return false end },
-    nameSlot = "left", levelFollow = true, nameFull = false, nameOnly = true, tdb = { healthColor = "class" }, name = {
-        SetFormattedText = function(self, fmt, ...) self.text = fmt:format(...) end,
+local ns, handlers, values, elements = {}, {}, {}, {}
+local person, restricted = "A", false
+local plate = { unit = "nameplate1", kind = "friendlyPlayer", gamePlate = { IsForbidden = function() return false end },
+    nameOnly = true, tdb = {}, name = {
         SetText = function(self, text) self.text = text end,
         SetTextColor = function(self, r, g, b) self.red, self.green, self.blue = r, g, b end,
     } }
-FlareUI = { Nameplates = { C = { NAME_LIFT = 0.6 }, LevelPrefix = function() return "12 " end, UpdateName = function(p)
-    namesPainted = namesPainted + 1
-    local stock = (p.levelFollow and "12 " or "") .. person
-    if p.nameSlot then p.name:SetText(stock) end
-    p.name:SetTextColor(0.5)
-    if p.aboveName and p.aboveKind and p.aboveName:IsShown() then
-        p.aboveName:SetText(stock)
-        p.aboveName:SetTextColor(p.name.red)
-    end
-end, BarColor = function(p, r, g, b)
-    p.fill, p.barR, p.barG, p.barB = r, r, g, b
-    p.barKnown = canaccessvalue(r) and canaccessvalue(g) and canaccessvalue(b)
-end, UpdateColor = function(p)
-    barsPainted = barsPainted + 1
-    FlareUI.Nameplates.BarColor(p, stockRed, 0, 0)
-end } }
-local tapped
+local info = { isRoleplayUnit = true }
+local nativeName = "|Ticon:16|t (OOC) B"
+FlareUI = { Nameplates = { RP = { active = true, info = { nameplate1 = info } }, byUnit = { nameplate1 = plate },
+    RPColor = function() return info.shouldColorName and info.color end,
+    UpdateName = function(p)
+        p.name:SetText(info.shouldHide and "" or nativeName)
+        p.name:SetTextColor(info.shouldColorName and 0.75 or 0.5)
+    end } }
 local raid, guild
 function UnitIsInMyGuild() return guild end
 function IsInRaid() return raid end
 function UnitInRaid() return 1 end
 function UnitInParty() return true end
-function UnitIsConnected() return true end
-function UnitClass() return "Priest", "PRIEST" end
-C_ClassColor = { GetClassColor = function() return {} end }
-function UnitIsTapDenied() return tapped end
 function hooksecurefunc(t, key, fn)
     local original = t[key]
     t[key] = function(p) original(p); fn(p) end
 end
-local records = { A = { "Aster", "Aster Moonfall", "cc0000" }, Me = { guild = " NIGHT WATCH " } }
+local records = { Me = { guild = " NIGHT WATCH " } }
 local secret = {}
 local gameGuild
 local gameTitle
@@ -54,8 +38,9 @@ function FlareUI.Nameplates.TitlesOn(db, kind)
 end
 function FlareUI.Nameplates.UpdateTitleLine(p)
     if not p.npcTitle then return end
-    p.npcTitle.shown = p.nameOnly and FlareUI.Nameplates.TitlesOn(p.tdb, p.kind) and gameTitle and canaccessvalue(gameTitle)
-    if p.npcTitle.shown then p.npcTitle:SetText(gameTitle); p.npcTitle:SetTextColor(unpack(parchment)) end
+    local title = info.fullTitle or gameTitle
+    p.npcTitle.shown = p.nameOnly and FlareUI.Nameplates.TitlesOn(p.tdb, p.kind) and title and canaccessvalue(title)
+    if p.npcTitle.shown then p.npcTitle:SetText(title); p.npcTitle:SetTextColor(unpack(parchment)) end
 end
 function FlareUI.Nameplates.UpdateTitle(p)
     FlareUI.Nameplates.UpdateTitleLine(p)
@@ -78,163 +63,31 @@ function UnitNameUnmodified() return restricted and secret or person end
 TRP3_NameUtil = { GetQualifiedName = function() assert(not restricted and person ~= "Spider"); return person end }
 AddOn_TotalRP3 = { Player = { CreateFromCharacterID = function(id)
     local data = records[id] or {}
-    return { GetFirstName = function() return data[1] end, GetFullName = function() return data[2] end,
-        GetLastName = function() return data[4] end,
-        GetCustomGuildMembership = function() return { name = data.guild } end,
+    return { GetCustomGuildMembership = function() return { name = data.guild } end,
         GetFullTitle = function() return data.title end,
-        GetTitle = function() return data.shortTitle end,
-        GetCharacteristics = function() return { CH = data[3] } end }
+        GetTitle = function() return data.shortTitle end }
 end } }
 AddOn_TotalRP3.Player.GetCurrentUser = function() return AddOn_TotalRP3.Player.CreateFromCharacterID("Me") end
 function strcmputf8i(a, b) return a:lower() == b:lower() and 0 or 1 end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
-TRP3_Addon = {}
-TRP3_API = { globals = { player_id = "Me" }, GameEvents = {}, RegisterCallback = function(_, key, fn) callbacks[key] = fn end }
-TRP3_API.Colors = { Black = {} }
-local rawRed = { cc0000 = 0.4, ["990000"] = 0.3, ["000000"] = 0, bf0000 = 0.375, ff0000 = 0.5, ["#f00"] = 0.5 }
-function TRP3_API.ParseColorFromHexString(hex)
-    local red = assert(rawRed[hex], "unexpected input to TRP3 colour parser: " .. hex)
-    return { GetRGB = function() return red, 0, 0 end }
-end
-function TRP3_API.GenerateReadableColor(color)
-    return { GetRGB = function() return color:GetRGB() * 2, 0, 0 end }
-end
-C_Timer = { After = function(_, fn) assert(not queued); queued = fn end }
+TRP3_API = { globals = { player_id = "Me" } }
 assert(loadfile("Profile.lua"))("FlareUI_RP", ns)
 assert(loadfile("Nameplates.lua"))("FlareUI_RP", ns)
 ns.StartNameplates({ registerConfigKey = function(k, v) values[k] = v end,
     getValue = function(k) return values[k] end, registerHandler = function(k, f) handlers[k] = f end }, elements)
-local function check(text, red) assert(plate.name.text == text and plate.name.red == red) end
 local paint = FlareUI.Nameplates.UpdateName
-FlareUI.Nameplates.MobRGB = function() end
-paint(plate); check("12 Aster", 0.8)
-plate.tdb.groupColor = true; paint(plate); check("12 Aster", 0.5)
-raid = true; paint(plate); check("12 Aster", 0.5)
-plate.tdb.raidColor = false; paint(plate); check("12 Aster", 0.8)
-raid, plate.tdb.groupColor = false, false
-plate.kind, plate.tdb.guildColor, guild = "friendlyPlayer", true, true
-paint(plate); check("12 Aster", 0.5) -- guild colour wins over RP colour
-guild = secret
-paint(plate); check("12 Aster", 0.5) -- restricted membership is not a class-colour decision
-guild = false
-paint(plate); check("12 Aster", 0.8)
-guild, plate.kind = true, "enemyPlayer"
-paint(plate); check("12 Aster", 0.8) -- guild setting applies only to friendly players
-guild, plate.tdb.guildColor = false, false
-records.A[4], plate.nameFull = "Moonfall", "lastname"
-paint(plate); check("12 Moonfall", 0.8)
-plate.nameFull = true
-paint(plate); check("12 Aster Moonfall", 0.8)
-handlers.flareui_rp_plate_names(nil, false); check("12 A", 0.8)
-handlers.flareui_rp_plate_colours(nil, false); check("12 A", 0.5)
-handlers.flareui_rp_plate_names(nil, true); check("12 Aster Moonfall", 0.5)
-handlers.flareui_rp_plate_colours(nil, true)
-plate.nameOnly = false
-plate.aboveName = { SetText = plate.name.SetText, SetFormattedText = plate.name.SetFormattedText,
-    SetTextColor = plate.name.SetTextColor, IsShown = function() return true end }
-plate.aboveKind = "lastname"
--- The same plate after targeting (above-name only), then clearing target
--- (Name Only, Show Level off). Inactive labels must not be repainted.
-plate.nameSlot, plate.name.text = nil, "inactive"
-paint(plate); assert(plate.aboveName.text == "12 Moonfall" and plate.name.text == "inactive")
-plate.nameOnly, plate.nameSlot, plate.aboveKind, plate.levelFollow = true, "middle", nil, false
-plate.aboveName.text = "inactive"
-paint(plate); assert(plate.name.text == "Aster Moonfall" and plate.aboveName.text == "inactive")
-plate.nameOnly, plate.nameSlot, plate.aboveKind, plate.levelFollow = false, "left", "lastname", true
-paint(plate); assert(plate.aboveName.text == "12 Moonfall" and plate.name.text == "12 Aster Moonfall")
-plate.aboveKind = "firstname"
-paint(plate); assert(plate.aboveName.text == "12 Aster" and plate.name.text == "12 Aster Moonfall")
-records.A[3] = "990000"
-local bar = FlareUI.Nameplates.UpdateColor
-paint(plate); bar(plate); check("12 Aster Moonfall", 0.5); assert(plate.fill == 0.3)
-plate.tdb.nameClassColor = true
--- No lift from the host: keep the display colour.
-paint(plate); check("12 Aster Moonfall", 0.6); assert(plate.aboveName.red == 0.6)
-records.A[3] = "990000oops"
-paint(plate); bar(plate); check("12 Aster Moonfall", 0.5); assert(plate.fill == stockRed)
-records.A[3] = "990000"
-plate.aboveColor = {} -- stock UpdateBarName chose its in-bar contrast treatment
-paint(plate); bar(plate)
-check("12 Aster Moonfall", 0.84)
-assert(plate.name.green == 0.6 and plate.name.blue == 0.6)
-assert(plate.aboveName.red == 0.6 and plate.aboveName.green == 0 and plate.fill == 0.3)
-handlers.flareui_rp_plate_names(nil, false); check("12 A", 0.84)
-plate.aboveColor = nil
-handlers.flareui_rp_plate_colours(nil, false); check("12 A", 0.5)
-assert(plate.aboveName.red == 0.5)
-handlers.flareui_rp_plate_names(nil, true)
-handlers.flareui_rp_plate_colours(nil, true)
-plate.tdb.groupColor = true
-paint(plate); check("12 Aster Moonfall", 0.5); assert(plate.aboveName.red == 0.5) -- group colour wins
-plate.tdb.groupColor, plate.tdb.nameClassColor = false, false
-paint(plate); check("12 Aster Moonfall", 0.5) -- default full-plate text stays stock
-local function flush() local fn = assert(queued); queued = nil; fn() end
-stockRed = secret
-bar(plate); assert(plate.fill == secret, "a currently restricted host colour must stand")
-stockRed = 0.4
-callbacks.REGISTER_DATA_UPDATED(nil, "A"); flush()
-assert(plate.fill == 0.3, "a previously restricted colour must not delay an RP update")
-restricted = true
-callbacks.REGISTER_DATA_UPDATED(nil, "A"); flush()
-assert(plate.fill == 0.4, "an unreadable identity must restore the host colour")
-restricted = false
-for _, mode in ipairs({ "reaction", "off" }) do
-    plate.tdb.healthColor = mode; bar(plate); assert(plate.fill == 0.4)
-end
-plate.tdb.healthColor = "class"
-plate.nameSlot = nil
-plate.aboveKind = "fullname"
-paint(plate); assert(plate.aboveName.text == "12 Aster Moonfall" and plate.aboveName.red == 0.5)
-plate.levelFollow, plate.tdb.nameClassColor = false, true
-handlers.flareui_rp_plate_names(nil, false); assert(plate.aboveName.text == "A" and plate.aboveName.red == 0.6)
-person = "B"; paint(plate); assert(plate.aboveName.text == "B" and plate.aboveName.red == 0.5)
-person = "A"
-handlers.flareui_rp_plate_names(nil, true)
-assert(plate.aboveName.text == "Aster Moonfall" and plate.aboveName.red == 0.6)
-plate.levelFollow = true
-bar(plate); assert(plate.fill == 0.3)
-handlers.flareui_rp_plate_colours(nil, false); assert(plate.fill == 0.4)
-handlers.flareui_rp_plate_colours(nil, true); assert(plate.fill == 0.3)
-plate.threatRGB = {}; bar(plate); assert(plate.fill == 0.4)
-plate.threatRGB = nil; plate.tdb.healthColor = "health"; bar(plate); assert(plate.fill == 0.4)
-plate.tdb.healthColor = "class"; tapped = true; bar(plate); assert(plate.fill == 0.4)
-tapped = false; plate.nameOnly = true; plate.nameSlot = "left"; plate.aboveKind = nil
-paint(plate); bar(plate); check("12 Aster Moonfall", 0.6); assert(plate.fill == 0.4)
-person = "Spider"; paint(plate); check("12 Spider", 0.5)
-person = "B"; paint(plate); check("12 B", 0.5)
-records.B = { "Birch", "Birch Winter", "000000" }
-local n, b = namesPainted, barsPainted
-callbacks.REGISTER_DATA_UPDATED(nil, "A"); flush()
-assert(namesPainted == n and barsPainted == b, "unrelated character must not repaint the plate")
-callbacks.REGISTER_DATA_UPDATED(nil, "B")
-callbacks.REGISTER_DATA_UPDATED(nil, "A"); flush()
-check("12 Birch Winter", 0)
-assert(namesPainted == n + 1 and barsPainted == b + 1, "batched character updates repaint once")
-callbacks.REGISTER_DATA_UPDATED(nil, "B")
-person = "A"; flush()
-assert(namesPainted == n + 1, "recycled plate must be matched using its current identity")
+assert(not handlers.flareui_rp_plate_names and not handlers.flareui_rp_plate_colours)
 person = "B"
-callbacks.REGISTER_DATA_UPDATED(nil, "A"); callbacks.REGISTER_PROFILES_LOADED()
-local fn = queued; queued = nil; fn(); check("12 Birch Winter", 0)
-assert(namesPainted == n + 2, "broad event must supersede queued IDs")
-restricted = true; paint(plate); check("12 B", 0.5)
-restricted = false
-records.B[3] = nil
-paint(plate); check("12 Birch Winter", 0.5) -- name-only profile
-records.B = nil
-paint(plate); check("12 B", 0.5) -- profile removed on the same visible unit
 local label = { SetText = plate.name.SetText, SetTextColor = plate.name.SetTextColor,
     IsShown = function(self) return self.shown end, Show = function(self) self.shown = true end,
     ClearAllPoints = function(self) self.anchor = nil end, SetPoint = function(self, _, anchor) self.anchor = anchor end }
 plate.guildName, plate.tdb.showGuild = label, true
 local paintGuild = FlareUI.Nameplates.UpdateGuild
-handlers.flareui_rp_plate_names(nil, false)
-handlers.flareui_rp_plate_colours(nil, false)
 records.B = { guild = "  Night Watch  " }
 paintGuild(plate); assert(not label.shown, "RP guild names are opt-in")
 handlers.flareui_rp_plate_guilds(nil, true)
 assert(isParchment(label), "newly revealed RP guild uses parchment with RP titles off")
-callbacks.REGISTER_DATA_UPDATED(nil, "B"); flush()
+FlareUI.Nameplates.UpdateTitle(plate)
 assert(label.shown and label.text == "<Night Watch>" and label.anchor == plate.name)
 plate.npcTitle = { IsShown = function() return true end, SetTextColor = label.SetTextColor }
 plate.kind = "friendlyPlayer"; paintGuild(plate)
@@ -257,9 +110,9 @@ ChatTypeInfo = { GUILD = { r = 0.1, g = 0.9, b = 0.2 } }
 paint(plate); assert(plate.name.red == 0.5, "RP guildmate colour is opt-in")
 handlers.flareui_rp_plate_guild_colours(nil, true)
 paint(plate); assert(plate.name.red == 0.1 and plate.name.green == 0.9 and not label.shown)
-records.Me.guild = "Other"; callbacks.REGISTER_DATA_UPDATED(nil, "Me"); flush()
+records.Me.guild = "Other"; paint(plate)
 assert(plate.name.red == 0.5, "changing own guild restores other plates")
-records.Me.guild = "Night Watch"; callbacks.REGISTER_DATA_UPDATED(nil, "Me"); flush()
+records.Me.guild = "Night Watch"; paint(plate)
 assert(plate.name.red == 0.1)
 guild = secret; paint(plate); assert(plate.name.red == 0.5)
 guild = false; plate.tdb.groupColor = true; paint(plate); assert(plate.name.red == 0.5)
@@ -284,23 +137,26 @@ local updateTitle = FlareUI.Nameplates.UpdateTitle
 updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
 handlers.flareui_rp_plate_titles(nil, "full")
 assert(plate.npcTitle.text == "Keeper of the Watch" and label.anchor == plate.npcTitle)
-records.B[3] = "bf0000"
-handlers.flareui_rp_plate_colours(nil, true)
-plate.tdb.guildColor = false
+info.shouldColorName, info.color = true, {}
 paint(plate)
-assert(plate.name.red == 0.75 and isParchment(label) and isParchment(plate.npcTitle))
-plate.tdb.guildColor = true
-paint(plate)
-assert(plate.name.green == 0.9 and isParchment(label) and isParchment(plate.npcTitle))
-handlers.flareui_rp_plate_colours(nil, false)
-person = "A"; paint(plate); updateTitle(plate)
-assert(plate.name.red == 0.5 and not label.shown and not plate.npcTitle.shown)
-person = "B"; handlers.flareui_rp_plate_colours(nil, true)
-assert(isParchment(label) and isParchment(plate.npcTitle))
+assert(plate.name.text == nativeName and plate.name.red == 0.75, "native RP name and colour beat guild highlighting")
+info.shouldColorName = false
+info.shouldHide = true
+paint(plate); updateTitle(plate)
+assert(plate.name.text == "" and not plate.npcTitle.shown and not label.shown)
+info.shouldHide = false
+FlareUI.Nameplates.RP.info.nameplate1 = nil
+paint(plate); updateTitle(plate)
+assert(plate.name.red == 0.5 and not plate.npcTitle.shown and not label.shown, "withdrawn data must stay withdrawn")
+FlareUI.Nameplates.RP.info.nameplate1 = info
 records.B.title = "Knight of the Silver Hand || Veteran of the Third War"
 updateTitle(plate)
 assert(plate.npcTitle.wrap and plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War")
 assert(plate.name.lift == 33 and label.anchor == plate.npcTitle)
+handlers.flareui_rp_split_full_titles(nil, false)
+assert(plate.npcTitle.text == records.B.title and not plate.npcTitle.wrap and plate.name.lift == 0)
+handlers.flareui_rp_split_full_titles(nil, true)
+assert(plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War" and plate.name.lift == 33)
 handlers.flareui_rp_plate_titles(nil, "none")
 assert(plate.npcTitle.wrap == false and not plate.npcTitle.shown and label.anchor == plate.name)
 assert(plate.name.lift == 0)
@@ -356,12 +212,12 @@ records.B.title = "|Hitem:1|h<First><Second>|h │ Keeper’s Oath > All"
 updateTitle(plate); assert(plate.npcTitle.text == "|Hitem:1|h<First><Second>|h\nKeeper’s Oath > All")
 gameTitle = secret; updateTitle(plate); assert(not plate.npcTitle.shown and label.anchor == plate.name)
 gameTitle = "Corporal"; records.B.title = " "
-callbacks.REGISTER_DATA_UPDATED(nil, "B"); flush(); assert(plate.npcTitle.text == "Corporal")
+FlareUI.Nameplates.UpdateTitle(plate); assert(plate.npcTitle.text == "Corporal")
 records.B.title = "Keeper"; plate.tdb.showTitles = false; updateTitle(plate); assert(not plate.npcTitle.shown)
 plate.tdb.showTitles = true; updateTitle(plate); assert(plate.npcTitle.text == "Keeper")
 handlers.flareui_rp_plate_titles(nil, "short"); assert(plate.npcTitle.text == "Corporal")
 records.B.shortTitle = invisible; updateTitle(plate); assert(plate.npcTitle.text == "Corporal")
-records.B.shortTitle = "Dame | Keeper - Warden"; callbacks.REGISTER_DATA_UPDATED(nil, "B"); flush()
+records.B.shortTitle = "Dame | Keeper - Warden"; FlareUI.Nameplates.UpdateTitle(plate)
 assert(plate.npcTitle.text == records.B.shortTitle)
 handlers.flareui_rp_plate_titles(nil, "full"); assert(plate.npcTitle.text == "Keeper")
 for _, empty in ipairs({ invisible, " || | ", "" }) do
@@ -370,68 +226,26 @@ for _, empty in ipairs({ invisible, " || | ", "" }) do
     assert(plate.npcTitle.text == records.B.shortTitle and not plate.npcTitle.wrap)
 end
 handlers.flareui_rp_plate_titles(nil, "none"); assert(plate.npcTitle.text == "Corporal")
+info.fullTitle = "Native cropped RP title"
+updateTitle(plate); assert(plate.npcTitle.text == info.fullTitle)
+info.fullTitle = nil
 local owner, linked = "Other-Realm", nil
 function UnitOwnerGUID() return owner end
 TRP3_API.ui = { misc = { getTargetType = function() return "pet" end,
     isTargetTypeACompanion = function(k) return k == "pet" end,
-    getCompanionFullID = function(unit)
-        if unit == "nameplate2" then return "Second-Realm_Spider", "Second-Realm" end
+    getCompanionFullID = function()
         return owner .. "_Spider", owner
     end } }
-local secondLookups = 0
 TRP3_API.companions = { register = { getCompanionProfile = function(id)
-    if id == "Second-Realm_Spider" then secondLookups = secondLookups + 1; return { data = { NA = "Web" } } end
     assert(id == "Other-Realm_Spider"); return linked
 end } }
 person, plate.kind, gameTitle = "Spider", "minor", "Other's Pet"
-handlers.flareui_rp_plate_names(nil, true)
+linked = { data = { NA = "Silk", TI = "Scout / Tracker" } }
 handlers.flareui_rp_plate_titles(nil, "short")
-handlers.flareui_rp_plate_colours(nil, true)
-local second = { unit = "nameplate2", gamePlate = plate.gamePlate, kind = "minor", nameOnly = true,
-    nameSlot = "left", tdb = {}, name = { SetText = plate.name.SetText, SetTextColor = plate.name.SetTextColor } }
-paint(second); assert(second.name.text == "Web")
-linked = { data = { NA = "Silk", TI = "The Weaver", NH = "ff0000" } }
-local beforeUpdate = namesPainted
-callbacks.REGISTER_DATA_UPDATED(nil, "Other-Realm_Spider"); flush()
-assert(namesPainted == beforeUpdate + 1 and secondLookups == 1, "same pet name, different owner must not repaint")
-assert(plate.name.text:match("Silk$") and plate.name.red == 1 and plate.npcTitle.text == "The Weaver")
-handlers.flareui_rp_plate_colours(nil, false)
-assert(plate.name.red == 0.5, "disabling companion colours restores the Name Only reaction colour")
-handlers.flareui_rp_plate_names(nil, false)
-handlers.flareui_rp_plate_colours(nil, true)
-assert(plate.name.text:match("Spider$") and plate.name.red == 1, "Name Only pet colour works independently of RP names")
-handlers.flareui_rp_plate_names(nil, true)
-assert(isParchment(plate.npcTitle) and not label.shown, "recycled companion plate keeps the title parchment and hides the guild")
-linked.data.NH, linked.data.TI = "#f00", "Scout / Tracker"
-updateTitle(plate)
-assert(plate.npcTitle.text == "Scout / Tracker" and not plate.npcTitle.wrap)
+assert(plate.npcTitle.text == "Scout / Tracker" and not plate.npcTitle.wrap and not label.shown)
 handlers.flareui_rp_plate_titles(nil, "full")
-assert(plate.npcTitle.text == "Scout\nTracker" and plate.npcTitle.wrap and plate.name.red == 1)
-for _, invalid in ipairs({ "no colour", "default", "#f00!", "ffff00000", "fffff" }) do
-    linked.data.NH = invalid
-    callbacks.REGISTER_DATA_UPDATED(nil, nil, "companion-profile"); flush()
-    assert(plate.name.red == 0.5 and plate.name.text:match("Silk$"), "an invalid colour leaves the reaction colour and RP name")
-end
-linked.data.NH = "ff0000"
-plate.nameOnly, plate.aboveKind, plate.tdb.nameClassColor = false, "firstname", false
-paint(plate)
-assert(plate.name.text:match("Silk$") and plate.name.red == 0.5 and plate.aboveName.red == 0.5)
-plate.tdb.nameClassColor = true
-linked.data.NA = nil
-paint(plate); assert(plate.name.text:match("Spider$") and plate.name.red == 1)
-assert(plate.name.green == 0.6 and plate.aboveName.green == 0, "only the in-bar companion name is lightened")
-plate.tdb.healthColor = "reaction"
-paint(plate); assert(plate.name.green == 0 and plate.name.red == 1)
-plate.tdb.healthColor = "class"
-FlareUI.Nameplates.UpdateColor(plate); assert(plate.fill == 0.5)
-plate.threatRGB = {}; bar(plate); assert(plate.fill == stockRed)
-plate.threatRGB = nil
-callbacks.REGISTER_DATA_UPDATED(nil, "Other-Realm_Spider")
-owner = secret
-flush(); assert(plate.name.red == 0.5, "restricted identity at flush must restore the host colour")
-owner, plate.nameOnly = "Different-Realm", true
-TRP3_API.companions.register.getCompanionProfile = function(id) assert(id == "Different-Realm_Spider") end
-updateTitle(plate); assert(plate.npcTitle.text == gameTitle)
-plate.gamePlate, plate.unit, second.gamePlate = nil, nil, nil
-callbacks.REGISTER_PROFILE_DELETED(); queued()
-print("PASS: player plate names, display colour, independent settings, prefix, recycled plates and late updates")
+assert(plate.npcTitle.text == "Scout\nTracker" and plate.npcTitle.wrap)
+FlareUI.Nameplates.RP.info.nameplate1 = nil
+updateTitle(plate)
+assert(plate.npcTitle.text == gameTitle and not plate.npcTitle.wrap and plate.name.lift == 0)
+print("PASS: native decorated plate names and colours, title modes, RP guilds, withdrawn and recycled plate data")

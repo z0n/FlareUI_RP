@@ -5,7 +5,6 @@ local target = { classColor = false, healthColor = "health" }
 local party = { style = "raid", raid = { classColor = true }, classic = { classColor = false } }
 local plates = { friendlyPlayer = { plate = "name", healthColor = "reaction" },
     enemyPlayer = { plate = "full", healthColor = "health", nameClassColor = true } }
-local combatTypes, fightingTypes = {}, {}
 local raid = { classColor = true, healthColor = "health" }
 local activeRaid = setmetatable({ classColor = false, healthColor = "low" }, { __index = raid })
 local pet = { classColor = false }
@@ -16,13 +15,8 @@ FlareUI_UF_Target, FlareUI_UF_Pet, FlareUI_Party = {}, {}, {}
 FlareUI = { db = { profile = profile }, ClassColorsOn = function(db) return db.classColor ~= false end,
     UFRing = { Plate = function(frame) assert(frame == FlareUI_UF_Player); return forever end },
     UnitFrames = { HealthColorMode = function(db) return db.healthColor end },
-    RaidFrames = { PreviewCtx = { TextDb = function() return activeRaid end } },
-    BarText = { NameOf = function(fields) return fields.firstname end },
-    Nameplates = { TypeDB = function(kind) return plates[kind] end,
-        CombatList = function(preview) return preview and combatTypes or {} end,
-        FightList = function(preview) return preview and fightingTypes or {} end,
-        TextSlots = function(db) return db.slots or { left = { firstname = 1 } } end,
-        NameAbovePick = function(db) return db.nameAbove end },
+    RaidFrames = { PreviewCtx = { TextDb = function() return raid end, Settings = function() return activeRaid end } },
+    Nameplates = { TypeDB = function(kind) return plates[kind] end },
     Settings = { CanEditFrames = function() return not combat end,
         EditFrame = function(_, frame, module) opened = { frame, module }; return true end },
     SettingsPanel = { Open = function(_, key, tab) opened = { key, tab } end } }
@@ -33,7 +27,7 @@ local function checkbox(key)
     values[key] = true
     return { configKey = key }
 end
-local t, g, n = checkbox("target_health"), checkbox("party_health"), checkbox("plate_colours")
+local t, g = checkbox("target_health"), checkbox("party_health")
 local gl, gc = checkbox("plate_guilds"), checkbox("plate_guild_colours")
 local titles = checkbox("plate_titles")
 titles.inherit = "TRP3_ConfigDropDown"
@@ -43,7 +37,7 @@ values[titles.configKey], values[gl.configKey], values[gc.configKey] = "none", f
 local petOption = checkbox("pet_health")
 local raidOption = checkbox("raid_health")
 local nameBox = checkbox("player_name_box")
-local elements = { t, g, n, gl, gc, titles, petOption, raidOption, nameBox }
+local elements = { t, g, gl, gc, titles, petOption, raidOption, nameBox }
 assert(loadfile("SetupHints.lua"))("FlareUI_RP", ns)
 local watchHints = ns.AddSetupHints(elements)
 local function noop() end
@@ -98,7 +92,7 @@ C_Timer = { NewTicker = function(_, fn)
     return { Cancel = function() tick = nil end }
 end }
 watchHints(page)
-assert(w.Title.text:find("Class Colours") and w.Title.text:find("Tint Health"))
+assert(w.Title.text:find("Class Colours") and not w.Title.text:find("Tint Health"))
 assert(not w.Title.text:find("warning") and w.Button.shown and w.Button.text == "Edit Target Frame")
 combat = true; w.OnEvent()
 row.OnClick()
@@ -151,41 +145,7 @@ local raidHint = hints[raidOption].widget
 assert(raidHint.Title.shown and raidHint.Title.text:find("Class Colours") and not raidHint.Title.text:find("Tint Health"))
 activeRaid = setmetatable({}, { __index = raid })
 raidHint.OnShow()
-assert(raidHint.Title.shown and raidHint.Title.text:find("Tint Health") and not raidHint.Title.text:find("Class Colours"))
-local plate = hints[n]
-assert(plate.widget.Title.text:find("Enemy Player") and not plate.widget.Title.text:find("Friendly Player"))
-assert(not plate.widget.Title.text:find("warning") and plate.widget.Button.text == "Open Nameplate Settings")
-plate.OnClick(); assert(opened[1] == "np" and opened[2] == "style" and note.shown)
-FlareUI_SettingsPanel:OnHide(); assert(not note.shown)
-plates.enemyPlayer.healthColor = "class"
-plate.widget.OnShow()
-assert(not plate.widget.Button.shown)
-plates.friendlyPlayer.nameOnlyTarget = true
-plate.widget.OnShow()
-assert(plate.widget.Button.shown and plate.widget.Title.text:find("Friendly Player") and plate.widget.Title.text:find("Plate > Look > Colour By > Class & Reaction"))
-plates.friendlyPlayer.nameOnlyTarget = false
-plate.widget.OnShow()
-assert(not plate.widget.Button.shown)
-plates.minor = { plate = "name", healthColor = "class" }
-combatTypes.minor = true
-plate.widget.OnShow()
-assert(plate.widget.Title.text:find("Minor") and plate.widget.Title.text:find("Plate > Text > Colour Names by Class"))
-plate.OnClick(); assert(opened[1] == "np" and opened[2] == "style")
-plates.minor.slots = { middle = { percent = 1 } }
-plate.widget.OnShow(); assert(not plate.widget.Button.shown, "a health-only layout has no name to colour")
-plates.minor.nameAbove = "left:firstname"
-plate.widget.OnShow(); assert(plate.widget.Button.shown and plate.widget.Title.text:find("Colour Names by Class"))
-plates.minor.nameClassColor = true
-plate.widget.OnShow(); assert(not plate.widget.Button.shown)
-plates.minor.healthColor = "reaction"
-plate.widget.OnShow(); assert(plate.widget.Button.shown and plate.widget.Title.text:find("Minor"))
-combatTypes.minor = nil
-plate.widget.OnShow(); assert(not plate.widget.Button.shown)
-fightingTypes.friendlyPlayer = true
-plate.widget.OnShow()
-assert(plate.widget.Button.shown and plate.widget.Title.text:find("Friendly Player") and not plate.widget.Title.text:find("Minor"))
-fightingTypes.friendlyPlayer = nil
-plate.widget.OnShow(); assert(not plate.widget.Button.shown)
+assert(not raidHint.Title.shown, "By Health supports RP colours on raid frames")
 local labelHint, colourHint = hints[gl].widget, hints[gc].widget
 assert(not labelHint.Title.shown and not colourHint.Title.shown)
 values[gl.configKey], values[gc.configKey] = true, true

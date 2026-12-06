@@ -10,7 +10,7 @@ end
 local function ModuleHint(module, label)
     local p = Profile()
     if p and p[module] and p[module].enabled == false then
-        return label .. " is switched off in FlareUI. Enable it to use RP names and colours there.",
+        return label .. " is switched off in FlareUI. Enable it to use FlareUI RP there.",
             module == "nameplates" and "np" or "uf"
     end
 end
@@ -27,11 +27,11 @@ local function FrameHint(unit)
     if unit == "raid" then
         -- The same effective settings that raid tiles read, including size overrides.
         local ctx = FlareUI.RaidFrames and FlareUI.RaidFrames.PreviewCtx
-        db = ctx and ctx.TextDb and ctx.TextDb()
+        db = ctx and ctx.Settings and ctx.Settings()
     end
     if not db then return end
     local classOff = unit ~= "pet" and not FlareUI.ClassColorsOn(db)
-    local gradient = FlareUI.UnitFrames.HealthColorMode(db) == "health"
+    local gradient = unit == "pet" and FlareUI.UnitFrames.HealthColorMode(db) == "health"
     if not (classOff or gradient) then return end
     local fix = classOff and "turn on Look > Class Colours" or ""
     if gradient then
@@ -115,41 +115,6 @@ local function GuildColourHint()
     end
     local hint = VisibilityHint(np, "friendlyPlayer")
     if hint then return "For RP guildmate colours: " .. hint, "np", "visibility" end
-end
-
-local plateLabels = { friendlyPlayer = "Friendly Player", enemyPlayer = "Enemy Player", minor = "Minor" }
-
-local function HasFullPlateName(np, db)
-    if np.NameAbovePick(db) then return true end
-    for _, fields in pairs(np.TextSlots(db)) do
-        if FlareUI.BarText.NameOf(fields) then return true end
-    end
-    return false
-end
-
-local function PlateHint()
-    local np = ActiveNameplates()
-    if not np then return end
-    -- Read both lists from the selected profile, even while live plates await combat end.
-    local combat, fighting = np.CombatList(true), np.FightList(true)
-    local bars, names = {}, {}
-    for _, kind in ipairs({ "friendlyPlayer", "enemyPlayer", "minor" }) do
-        local db = np.TypeDB(kind)
-        if db and db.plate and db.plate ~= "hidden" and (db.plate ~= "name" or db.nameOnlyTarget or combat[kind] or fighting[kind]) then
-            if db.healthColor and db.healthColor ~= "class" then bars[#bars + 1] = plateLabels[kind] end
-            if not db.nameClassColor and HasFullPlateName(np, db) then names[#names + 1] = plateLabels[kind] end
-        end
-    end
-    local tips = {}
-    if #bars > 0 then
-        tips[#tips + 1] = "For RP health bars (" .. table.concat(bars, ", ") .. "): Plate > Look > Colour By > Class & Reaction."
-    end
-    if #names > 0 then
-        tips[#tips + 1] = "For full-plate RP names (" .. table.concat(names, ", ") .. "): Plate > Text > Colour Names by Class."
-    end
-    if #tips > 0 then
-        return "Select the listed type in Plate Setup.\n" .. table.concat(tips, "\n"), "np", "style", "info"
-    end
 end
 
 local function Destination(action, target)
@@ -302,8 +267,6 @@ function ns.AddSetupHints(elements)
             Hint(elements, i + 1, checks, function() return FrameHint(unit) end, opt)
         elseif opt.configKey == "flareui_rp_player_name_box" then
             Hint(elements, i + 1, checks, PlayerNameBoxHint, opt)
-        elseif opt.configKey == "flareui_rp_plate_colours" then
-            Hint(elements, i + 1, checks, PlateHint, opt)
         elseif opt.configKey == "flareui_rp_plate_guilds" then
             Hint(elements, i + 1, checks, function() return LabelHint("showGuild", "RP guild names", "Guild") end, opt)
         elseif opt.configKey == "flareui_rp_plate_titles" then

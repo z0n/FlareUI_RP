@@ -1,20 +1,18 @@
 # FlareUI RP
 
-FlareUI RP shows Total RP 3 names and colours on FlareUI unit frames and nameplates in **WoW: Forever**. It can also style the TRP3 interface.
+FlareUI RP extends FlareUI’s native Total RP 3 support in **WoW: Forever** with unit-frame health colours, linked companion names, nameplate titles and guilds, and optional TRP3 interface styling.
 
 ## Install and configure
 
 1. Install FlareUI RP alongside [FlareUI](https://www.curseforge.com/wow/addons/flareui) and [Total RP 3](https://www.curseforge.com/wow/addons/total-rp-3).
 2. Enable **Unit Frames**, **Nameplates**, or both in FlareUI.
-3. Open **Total RP 3 > Settings > FlareUI RP**. RP names and colours are on by default.
+3. Open **Total RP 3 > Settings > FlareUI RP**. Linked companion names and unit-frame health colours are on by default.
 
 **Manual install:** Extract the **addon ZIP** from [GitHub Releases](https://github.com/z0n/FlareUI_RP/releases) into `Interface/AddOns/`. Check that `Interface/AddOns/FlareUI_RP/FlareUI_RP.toc` exists.
 
 ## RP names and colours
 
-Players and linked companions share the same settings. You can use RP names, RP colours or both. If a profile lacks a name or colour, FlareUI keeps its usual one.
-
-Player names follow each label’s first, last or full name setting. A missing surname falls back to the first name. **Names Above Plate** has its own name format.
+FlareUI handles player names on direct, party and raid frames. **Use linked companion names** adds the linked profile name where FlareUI shows the pet, target, focus or their targets. A missing profile leaves the normal name or colour in place.
 
 ### Unit frames
 
@@ -22,22 +20,19 @@ RP colours affect the **health bar**. Names inside and above the frame keep Flar
 
 In **Forever Style**, enable **Look > Class Colour Name Box** on the Player frame to use your profile colour behind your name. **Combat Glow** keeps priority. Turn off **RP Colours > Player name box** to keep the class colour independently of your health-bar setting.
 
-For the Pet frame, use **RP Colours > Pet health bar**. For other frames, also enable **Look > Class Colours** in FlareUI’s Edit Mode. Health warnings and gradients keep priority.
+For the Pet frame, use **RP Colours > Pet health bar**. For other frames, also enable **Look > Class Colours** in FlareUI’s Edit Mode. With **Tint Health > By Health**, player bars use the RP colour at full health, FlareUI’s yellow at half health and red near zero. Companions keep FlareUI’s normal gradient.
 
 ### Nameplates
 
-- **Name Only:** The name uses the profile colour.
-- **Full plates:** Enable **Colour Names by Class** for the name. Choose **Class & Reaction** for the health bar.
-
-Party, raid and guild name colours keep priority.
+FlareUI handles plate names, icons, RP status and colours using TRP3’s nameplate settings. FlareUI RP leaves the native name and health bar alone. The optional features below apply only when TRP3 supplies visible RP data for the plate.
 
 ### Optional titles and guilds
 
 These features are off by default and apply to **Name Only** plates. In FlareUI’s **Plate Setup**, select the plate type, then enable **Plate > Name Only Mode**.
 
-- **Titles:** Select **Under the Name > Title** for the plate type (usually **Minor** for pets). In FlareUI RP, choose **Short title** or **Full title**. Full titles can span multiple lines. A missing full player title falls back to the short title. Companions use their single title in either mode.
+- **Titles:** Select **Under the Name > Title** for the plate type (usually **Minor** for pets). Leave **Use FlareUI title** selected for the normal title, or choose **Short title** or **Full title**. In Full title mode, turn off **Split full titles into lines** to keep role separators as written. A missing full player title falls back to the short title. Companions use their single title in either mode.
 - **Guild names:** Select **Under the Name > Guild** in FlareUI and enable **Use RP Guild Names** in FlareUI RP. Player plates then show the guild from TRP3 Characteristics, even without an in-game guild.
-- **Guildmate colours:** Enable **Colour Guild Members** and **Colour RP Guild Members** to highlight friendly players who share your TRP3 guild. This works even with guild names hidden.
+- **Guildmate colours:** Enable **Colour Guild Members** and **Colour RP Guild Members** to highlight friendly players who share your TRP3 guild. This works even with guild names hidden. A native TRP3 name colour or a party or raid name colour takes priority.
 
 ## TRP3 appearance
 

@@ -17,14 +17,16 @@ local ns = { Profile = function(unit) return unit, unit == "player" and "Me" or 
     if rgb then return rgb[1], rgb[2], rgb[3] end
 end }
 function CreateColor(...) return {...} end
-Enum = { LuaCurveType = { Step = 1 } }
+Enum = { LuaCurveType = { Step = 1, Linear = 2 } }
 C_CurveUtil = { CreateColorCurve = function()
-    return { SetType = function() end, AddPoint = function(self, at, color) self[at] = color end }
+    return { SetType = function(self, kind) self.kind = kind end, AddPoint = function(self, at, color) self[at] = color end }
 end }
 function UnitHealthPercent() error("use the host evaluator") end
+local gradientPoint = 1
 local uf = { FillSlots = function() end, HealthColorMode = function(d) return d.healthColor end,
     HealthBarColor = function() assert(not restricted, "unsafe restore"); return 0.5, 0.5, 0.5 end,
-    HealthTint = { RED = { 1, 0, 0 }, AT = 0.3, CurveRGB = function(_, curve)
+    HealthTint = { RED = { 1, 0, 0 }, YELLOW = { 0.95, 0.8, 0.1 }, AT = 0.3, CurveRGB = function(_, curve)
+        if curve.kind == Enum.LuaCurveType.Linear then return unpack(curve[gradientPoint]) end
         return unpack(curve[low and 0 or 0.3])
     end } }
 FlareUI = { UnitFrames = uf, EditPreviewing = function() return false end, ClassColorsOn = function(settings) return settings.classColor ~= false end,
@@ -49,8 +51,12 @@ check(0.2)
 low = true
 check(1)
 db.healthColor = "health"
-check(0.5)
-bar:SetStatusBarColor(0.7); check(0.7) -- gradient remains owned by FlareUI
+check(0.2)
+gradientPoint = 0.5; check(0.95)
+gradientPoint = 0; check(1)
+db.classColor = false; check(0.5)
+bar:SetStatusBarColor(0.7); check(0.7)
+db.classColor = true
 db.healthColor = "off"
 check(0.2)
 id = "Other"; check(0.5) -- a health tick before the target's name update
