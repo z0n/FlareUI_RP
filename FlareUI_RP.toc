@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: FlareUI RP
 ## Notes: Profile health colours, linked companion names, RP titles and guilds, and FlareUI styling for the Total RP 3 window and bars.
-## Version: 0.10.0
+## Version: 0.11.0
 ## X-Curse-Project-ID: 1824459
 ## Dependencies: FlareUI, totalRP3
 
