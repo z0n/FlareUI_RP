@@ -160,7 +160,9 @@ hints[gl].OnClick(); close:OnClick(); assert(not note.shown)
 local titleHint = hints[titles].widget
 assert(not titleHint.Title.shown)
 values[titles.configKey] = true; titles.OnClick()
-assert(titleHint.Title.shown and titleHint.Title.text:find("Minor NPC") and titleHint.Title.text:find("Under the Name > Title"))
+plates.minor = { plate = "name", showTitles = true }
+titleHint.OnShow()
+assert(titleHint.Title.shown and titleHint.Title.text:find("Minion NPC") and titleHint.Title.text:find("Under the Name > Title"))
 plates.friendlyPlayer.showTitles = true; titleHint.OnShow(); assert(titleHint.Title.shown)
 assert(labelHint.Title.text:find("Under the Name > Guild") and colourHint.Title.text:find("Colour Guild Members"))
 plates.enemyPlayer.plate, plates.enemyPlayer.showGuild = "name", true
@@ -175,7 +177,8 @@ function GetCVarBool(key)
     if key == "nameplateShowEnemyMinions" then return enemyMinions end
     assert(key == "nameplateShowEnemies"); return enemies
 end
-plates.minor = { plate = "name", showTitles = true }
+plates.minor.showTitles = false
+plates.minion = { plate = "name", showTitles = true }
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 plates.friendlyPlayer.showTitles = false
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))

@@ -10,7 +10,7 @@ end
 target.NameAboveText, playerFrame.NameAboveText = aboveLabel(), aboveLabel()
 local layouts = { player = { kind = "firstname" }, target = { kind = "fullname" } }
 local id, full, restricted, npc = "A", false, false, false
-local playerCharacteristics
+local playerCharacteristics, targetCharacteristics
 function UnitExists(unit) return unit == "player" or id ~= nil end
 function UnitIsPlayer(unit) return unit == "player" or not npc end
 function UnitNameUnmodified(unit) return unit == "player" and "Self" or id end
@@ -18,7 +18,10 @@ function canaccessvalue() return true end
 function canaccessallvalues() return not restricted end
 TRP3_NameUtil = { GetQualifiedName = function(unit) assert(not restricted and UnitIsPlayer(unit)); return UnitNameUnmodified(unit) end }
 AddOn_TotalRP3 = { Player = { CreateFromCharacterID = function(key)
-    return { GetCharacteristics = function() if key == "Self" then return playerCharacteristics end end }
+    return { GetCharacteristics = function()
+        if key == "Self" then return playerCharacteristics end
+        return targetCharacteristics
+    end }
 end } }
 FlareUI = { db = { profile = { unitframes = { units = layouts } } },
     NameAbove = { SetName = function(f, db, unit) if f.NameAboveText then f.NameAboveText:SetText(UnitNameUnmodified(unit)) end end, Get = function(db) if db and db.kind then return "middle", db.kind end end },
@@ -37,8 +40,13 @@ FlareUI.UFRing = { Applies = function() return false end, FightStrip = function(
     strip.shown = plate.stripFight or layouts.player.nameBoxClass
     if strip.shown then strip:SetVertexColor(plate.stripFight and 1 or 0.5) end
 end }
+function FlareUI.UFRing.UpdatePlate(f)
+    local db = f.ringDb and f.ringDb() or layouts[f.fuiUnit]
+    local classBox = UnitIsPlayer(f.fuiUnit) and (db.nameBoxClass or FlareUI.ClassColorsOn(db))
+    f.PlateFrame.Strip:SetVertexColor(classBox and 0.5 or 0.8)
+end
 function hooksecurefunc(t, key, fn)
-    if t == FlareUI.UFRing and key == "FightStrip" then
+    if t == FlareUI.UFRing and (key == "FightStrip" or key == "UpdatePlate") then
         local host = t[key]
         t[key] = function(f) host(f); fn(f) end
         return
@@ -56,7 +64,7 @@ TRP3_API.configuration = {
     registerConfigurationPage = function(page)
         local count = 0
         for _, element in ipairs(page.elements) do if element.configKey then count = count + 1 end end
-        assert(count == 8)
+        assert(count == 9)
     end,
 }
 C_Timer = { After = function(_, fn) assert(not queued); queued = fn end }
@@ -123,6 +131,29 @@ assert(strip.red == 0.5, "missing profile colour keeps native paint")
 layouts.player.nameBoxClass = false
 FlareUI.UFRing.FightStrip(playerFrame)
 assert(not strip.shown)
+function UnitClass() return "Mage", "MAGE" end
+local function plate()
+    return { IsShown = function() return true end, Strip = { shown = true, IsShown = strip.IsShown, SetVertexColor = strip.SetVertexColor } }
+end
+target.PlateFrame = plate()
+target.Health = { red = 0, SetStatusBarColor = function(self, r) self.red = r end }
+local partyDb = { classColor = false, nameBoxClass = true }
+FlareUI_Party1 = { fuiUnit = "party1", ringKind = "party", ringDb = function() return partyDb end, PlateFrame = plate() }
+layouts.target.classColor, layouts.target.nameBoxClass = false, true
+npc, targetCharacteristics = false, { CH = "330000" }
+afterName(target)
+events.REGISTER_DATA_UPDATED(); flush()
+assert(target.PlateFrame.Strip.red == 0.2 and target.Health.red == 0, "colour the box independently of health")
+assert(FlareUI_Party1.PlateFrame.Strip.red == 0.2)
+handlers.flareui_rp_other_name_boxes(nil, false)
+assert(target.PlateFrame.Strip.red == 0.5 and FlareUI_Party1.PlateFrame.Strip.red == 0.5)
+handlers.flareui_rp_other_name_boxes(nil, true)
+layouts.target.nameBoxClass = false
+FlareUI.UFRing.UpdatePlate(target); assert(target.PlateFrame.Strip.red == 0.8)
+layouts.target.classColor = true
+FlareUI.UFRing.UpdatePlate(target); assert(target.PlateFrame.Strip.red == 0.2)
+npc, targetCharacteristics = true, nil
+FlareUI.UFRing.UpdatePlate(target); assert(target.PlateFrame.Strip.red == 0.8, "NPC keeps reaction colour")
 petData.NH = "330000"
 afterName(pet)
 assert(pet.Name.text == "Silk" and pet.NameAboveText.text == "Silk" and pet.Health.red == 0.2)
@@ -151,4 +182,4 @@ FlareUI.NameAbove.LevelText = function(level, _, _, mark) return level .. mark .
 function pet.NameAboveText:SetFormattedText(fmt, ...) self.text = fmt:format(...) end
 afterName(pet); assert(pet.NameAboveText.text == "60R Silk")
 pet.Name:SetText("Sample"); afterName(pet, true); assert(pet.Name.text == "Sample")
-print("PASS: native player labels, linked companion names, level prefix, late and deleted profiles and player name box")
+print("PASS: native player labels, linked companions, level prefix, profile refresh and independent player, target and party name boxes")

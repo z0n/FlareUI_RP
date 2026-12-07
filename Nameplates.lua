@@ -222,7 +222,7 @@ function ns.StartNameplates(config, elements)
         companionTitles = config.getValue(key)
         config.registerHandler(key, function(_, on) companionTitles = on; Refresh(np.UpdateTitle) end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Show companion titles",
-            help = "Show a linked companion's profile title on its Name Only plate. In FlareUI's Plate Setup, select Minor NPC and enable Under the Name > Title." }
+            help = "Show a linked companion's profile title on its Name Only plate. In FlareUI's Plate Setup, select Minion NPC and enable Under the Name > Title." }
         local splitKey = "flareui_rp_split_full_titles"
         config.registerConfigKey(splitKey, true)
         splitFullTitles = config.getValue(splitKey)

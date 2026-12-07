@@ -4,7 +4,7 @@
 
 - **Linked companion names** appear on pet, target and focus frames and their targets. FlareUI handles player names and ordinary nameplates.
 - **Profile health colours** are configurable separately for direct, party and raid frames. Health warnings and gradients keep priority.
-- In **Forever Style**, your **Class Colour Name Box** can use your profile colour while keeping FlareUI’s combat glow.
+- In **Forever Style**, player name boxes on your own, target, focus, target-of-target, focus-target and party frames can show profile colours independently of health bars. Your combat glow keeps priority.
 
 ## Optional nameplate features
 

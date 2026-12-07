@@ -86,15 +86,15 @@ local function LabelHint(key, feature, setting)
     local np = ActiveNameplates()
     if not np then return end
     if key == "showTitles" then
-        local minor = np.TypeDB("minor")
-        if minor and minor.plate == "name" and minor.showTitles then
+        local minion = np.TypeDB("minion")
+        if minion and minion.plate == "name" and minion.showTitles then
             local picks = FriendlyPicks(np)
             if picks and picks:sub(3, 3) == "1" then return end
             if GetCVarBool and GetCVarBool("nameplateShowEnemyMinions")
                 and (Profile().nameplates.enemyInCombat or GetCVarBool("nameplateShowEnemies")) then return end
             return "For companion titles: in Visibility, enable Minions under Friendly Types.", "np", "visibility"
         end
-        return "For companion titles, select Minor NPC in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > Title.", "np", "style"
+        return "For companion titles, select Minion NPC in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > Title.", "np", "style"
     end
     local visibility
     for _, kind in ipairs({ "friendlyPlayer", "enemyPlayer" }) do

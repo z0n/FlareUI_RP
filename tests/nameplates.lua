@@ -273,7 +273,7 @@ TRP3_API.ui = { misc = { getTargetType = function() return "pet" end,
 TRP3_API.companions = { register = { getCompanionProfile = function(id)
     assert(id == "Other-Realm_Spider"); return linked
 end } }
-person, plate.kind, gameTitle = "Spider", "minor", "Other's Pet"
+person, plate.kind, gameTitle = "Spider", "minion", "Other's Pet"
 linked = { data = { NA = "Silk", TI = "Scout / Tracker" } }
 assert(values.flareui_rp_companion_titles == false)
 updateTitle(plate); assert(plate.npcTitle.text == gameTitle)
@@ -288,4 +288,7 @@ latestInfo = { isRoleplayUnit = true }
 onProfileUpdate(nil, nil, "late-companion")
 flush()
 assert(plate.npcTitle.text == "Scout / Tracker" and plate.npcTitle.shown)
+plate.kind, plate.tdb.showTitles, owner = "minor", false, nil
+updateTitle(plate)
+assert(not plate.npcTitle.shown, "recycled minor mob must not retain the companion title")
 print("PASS: native decorated plate names and colours, title modes, RP guilds, withdrawn and recycled plate data")

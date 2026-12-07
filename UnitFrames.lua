@@ -71,6 +71,41 @@ local function RefreshNameBox()
     if ns.DirectUnit(frame) == "player" and frame.PlateFrame then FlareUI.UFRing.FightStrip(frame) end
 end
 
+local otherBoxesEnabled
+local function PaintOtherNameBox(frame)
+    if not otherBoxesEnabled or (frame.IsForbidden and frame:IsForbidden()) or frame.fuiSample or FlareUI.EditPreviewing() then return end
+    local plate, unit = frame.PlateFrame, frame.fuiUnit
+    if not plate or not plate:IsShown() or not plate.Strip:IsShown() or not canaccessvalue(unit)
+        or not unit or unit == "player" or unit == "pet" then return end
+    local db
+    if frame.ringKind == "party" then
+        db = frame.ringDb()
+    elseif ns.DirectUnit(frame) then
+        db = FlareUI.db.profile.unitframes.units[unit]
+    end
+    if not db or not (db.nameBoxClass or FlareUI.ClassColorsOn(db)) then return end
+    -- UpdatePlate uses GetHealthColor here: offline grey and reaction fallbacks
+    -- aren't class colours. Leave restricted class results to FlareUI as well.
+    local connected, class = UnitIsConnected(unit), select(2, UnitClass(unit))
+    if not canaccessallvalues(connected, class) or not connected or not class then return end
+    local r, g, b = ns.ProfileColor(ns.Profile(unit))
+    if r then plate.Strip:SetVertexColor(r, g, b, 1) end
+end
+
+local function RefreshOtherNameBoxes()
+    if FlareUI.EditPreviewing() then return end
+    local function RefreshFrame(frame)
+        if not frame or (frame.IsForbidden and frame:IsForbidden()) or not frame.PlateFrame
+            or not frame.PlateFrame:IsShown() then return end
+        local unit = frame.fuiUnit
+        if canaccessvalue(unit) and unit and unit ~= "player" and unit ~= "pet" then
+            FlareUI.UFRing.UpdatePlate(frame)
+        end
+    end
+    for _, name in pairs(ns.directFrames) do RefreshFrame(_G[name]) end
+    for index = 0, 4 do RefreshFrame(_G["FlareUI_Party" .. index]) end
+end
+
 local queued
 local function PaintAll()
     for _, frameName in pairs(ns.directFrames) do Paint(_G[frameName]) end
@@ -82,6 +117,7 @@ local function Refresh()
         queued = nil
         PaintAll()
         RefreshNameBox()
+        if otherBoxesEnabled then RefreshOtherNameBoxes() end
     end)
 end
 
@@ -134,6 +170,18 @@ local function StartUnitFrames(config, elements)
         end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Player name box",
             help = "In Forever Style, enable Look > Class Colour Name Box on the Player frame. Combat Glow keeps priority." }
+    end
+    if hasNameBox and FlareUI.UFRing.UpdatePlate and FlareUI.ClassColorsOn then
+        local key = "flareui_rp_other_name_boxes"
+        config.registerConfigKey(key, true)
+        otherBoxesEnabled = config.getValue(key)
+        hooksecurefunc(FlareUI.UFRing, "UpdatePlate", PaintOtherNameBox)
+        config.registerHandler(key, function(_, on)
+            otherBoxesEnabled = on
+            RefreshOtherNameBoxes()
+        end)
+        elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Other player name boxes",
+            help = "Use profile colours on target, focus, their target frames and party frames when Forever Style would show a player's class colour behind their name." }
     end
     if ns.unitHealthActive then
         local labels = { player = "Player", pet = "Pet", target = "Target", focus = "Focus", targettarget = "Target of Target", focustarget = "Target of Focus" }
