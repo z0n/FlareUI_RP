@@ -61,14 +61,9 @@ local function ActiveNameplates()
     if p and p.nameplates and p.nameplates.enabled ~= false and np and np.TypeDB and not np.standDown then return np end
 end
 
--- Use the configured visibility, not the temporary out-of-combat CVars.
-local function FriendlyPicks(np)
-    return (np.FriendlyHeld and np.FriendlyHeld()) or (np.FriendlyPicks and np.FriendlyPicks())
-end
-
 local function VisibilityHint(np, kind)
     if kind == "friendlyPlayer" then
-        local picks = FriendlyPicks(np)
+        local picks = np.FriendlyChoice and np.FriendlyChoice()
         if picks and picks:sub(1, 1) ~= "1" then
             return "In Visibility, enable Players under Friendly Types."
         end
@@ -88,7 +83,7 @@ local function LabelHint(key, feature, setting)
     if key == "showTitles" then
         local minion = np.TypeDB("minion")
         if minion and minion.plate == "name" and minion.showTitles then
-            local picks = FriendlyPicks(np)
+            local picks = np.FriendlyChoice and np.FriendlyChoice()
             if picks and picks:sub(3, 3) == "1" then return end
             if GetCVarBool and GetCVarBool("nameplateShowEnemyMinions")
                 and (Profile().nameplates.enemyInCombat or GetCVarBool("nameplateShowEnemies")) then return end

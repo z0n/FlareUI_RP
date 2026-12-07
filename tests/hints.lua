@@ -169,11 +169,11 @@ plates.enemyPlayer.plate, plates.enemyPlayer.showGuild = "name", true
 labelHint.OnShow(); assert(not labelHint.Button.shown and colourHint.Button.shown)
 plates.friendlyPlayer.guildColor = true
 colourHint.OnShow(); assert(not colourHint.Button.shown)
-local held, picks, enemies = nil, "010", false
-FlareUI.Nameplates.FriendlyHeld = function() return held end
-FlareUI.Nameplates.FriendlyPicks = function() return picks end
+local friendlyChoice, enemies = "010", false
+FlareUI.Nameplates.FriendlyChoice = function() return friendlyChoice end
 local enemyMinions = false
 function GetCVarBool(key)
+    if key == "nameplateShowFriendlyPlayers" then return false end -- City hiding holds the live switch off.
     if key == "nameplateShowEnemyMinions" then return enemyMinions end
     assert(key == "nameplateShowEnemies"); return enemies
 end
@@ -182,9 +182,9 @@ plates.minion = { plate = "name", showTitles = true }
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 plates.friendlyPlayer.showTitles = false
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
-held = "001"
+friendlyChoice = "001"
 titleHint.OnShow(); assert(not titleHint.Title.shown)
-held, enemyMinions = nil, true
+friendlyChoice, enemyMinions = "010", true
 titleHint.OnShow(); assert(titleHint.Title.shown, "enemy minions need enemy plates")
 profile.nameplates.enemyInCombat = true
 titleHint.OnShow(); assert(not titleHint.Title.shown)
@@ -193,10 +193,10 @@ plates.friendlyPlayer.showGuild = true
 labelHint.OnShow(); colourHint.OnShow()
 assert(labelHint.Title.shown and colourHint.Title.shown and colourHint.Title.text:find("Friendly Types"))
 hints[gc].OnClick(); assert(opened[1] == "np" and opened[2] == "visibility")
-picks, held = "000", "100"
+friendlyChoice = "100"
 labelHint.OnShow(); colourHint.OnShow()
-assert(not labelHint.Button.shown and not colourHint.Button.shown)
-held = "010"
+assert(not labelHint.Button.shown and not colourHint.Button.shown, "city hiding does not disable the configured Players choice")
+friendlyChoice = "010"
 profile.nameplates.enemyInCombat = true
 labelHint.OnShow(); colourHint.OnShow()
 assert(not labelHint.Button.shown and colourHint.Button.shown)
