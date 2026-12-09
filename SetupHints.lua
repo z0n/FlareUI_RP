@@ -13,6 +13,12 @@ local function ModuleHint(module, label)
         return label .. " is switched off in FlareUI. Enable it to use FlareUI RP there.",
             module == "nameplates" and "np" or "uf"
     end
+    local np = module == "nameplates" and FlareUI.Nameplates
+    if np and np.standDown then
+        local owner = np.OtherAddon and np.OtherAddon()
+        local title = type(owner) == "string" and owner or "Another addon"
+        return title .. " controls nameplates. FlareUI RP's nameplate settings have no effect.", "np"
+    end
 end
 
 local function FrameHint(unit)
@@ -37,7 +43,7 @@ local function FrameHint(unit)
     local classOff = unit ~= "pet" and not FlareUI.ClassColorsOn(db)
     local gradient = unit == "pet" and FlareUI.UnitFrames.HealthColorMode(db) == "health"
     if not (classOff or gradient) then return end
-    local fix = classOff and "turn on Look > Class Colours" or ""
+    local fix = classOff and "turn on Look > Colours & Glows > Class Colours" or ""
     if gradient then
         fix = fix .. (classOff and " and " or "") .. "change Tint Health from By Health to Off or On Low Health"
     end
@@ -52,7 +58,7 @@ local function PlayerNameBoxHint()
     local ring = FlareUI.UFRing
     local frame = _G[ns.directFrames.player]
     if frame and ring and ring.Plate and ring.Plate(frame) then
-        return "To use your RP colour behind your name, turn on Look > Class Colour Name Box.", "edit", "player", "info"
+        return "To use your RP colour behind your name, turn on Look > Colours & Glows > Class Colour Name Box.", "edit", "player", "info"
     end
 end
 

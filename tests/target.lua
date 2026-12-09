@@ -28,6 +28,7 @@ FlareUI = { db = { profile = { unitframes = { units = layouts } } },
     UnitFrames = { SetNameAbove = function() end, ShowsFullName = function(f) return f == playerFrame or full end },
     UnitDisplayName = UnitNameUnmodified, ClassColorsOn = function(db) return db.classColor ~= false end, EditPreviewing = function() return false end }
 FlareUI.UnitFrames.FillSlots = function() end
+FlareUI.PartyFrames = { Init = function() end }
 FlareUI.UnitFrames.HealthColorMode = function() return "off" end
 FlareUI.UnitFrames.HealthBarColor = function() return 1, 1, 1 end
 local strip = { IsShown = function(self) return self.shown end,
@@ -46,6 +47,11 @@ function FlareUI.UFRing.UpdatePlate(f)
     f.PlateFrame.Strip:SetVertexColor(classBox and 0.5 or 0.8)
 end
 function hooksecurefunc(t, key, fn)
+    if t == FlareUI.PartyFrames or key == "SetText" then
+        local host = assert(t[key])
+        t[key] = function(...) host(...); fn(...) end
+        return
+    end
     if t == FlareUI.UFRing and (key == "FightStrip" or key == "UpdatePlate") then
         local host = t[key]
         t[key] = function(f) host(f); fn(f) end
@@ -182,4 +188,34 @@ FlareUI.NameAbove.LevelText = function(level, _, _, mark) return level .. mark .
 function pet.NameAboveText:SetFormattedText(fmt, ...) self.text = fmt:format(...) end
 afterName(pet); assert(pet.NameAboveText.text == "60R Silk")
 pet.Name:SetText("Sample"); afterName(pet, true); assert(pet.Name.text == "Sample")
+-- Party frames can be created after startup. Each owner's pet has the same game name.
+local function partyPet(unit)
+    local name = aboveLabel()
+    name.SetFormattedText = pet.NameAboveText.SetFormattedText
+    return { fuiUnit = unit, Name = name, IsForbidden = function() return false end,
+        IsVisible = function() return true end }
+end
+FlareUI_PartyPet1, FlareUI_PartyPet2 = partyPet("partypet1"), partyPet("partypet2")
+local owners = { partypet1 = "Alice", partypet2 = "Bob" }
+local links = { Alice_Spider = { data = { NA = "Lace" } }, Bob_Spider = { data = { NA = "Web" } } }
+function UnitOwnerGUID(unit) return owners[unit] end
+TRP3_API.ui.misc.getCompanionFullID = function(unit) return owners[unit] .. "_Spider", owners[unit] end
+TRP3_API.companions.register = { getCompanionProfile = function(key) return links[key] end }
+FlareUI.PartyFrames:Init()
+local first, second = FlareUI_PartyPet1.Name, FlareUI_PartyPet2.Name
+assert(first.text == "Lace" and second.text == "Web")
+first:SetText("Forest Spider"); assert(first.text == "Lace", "host health paint must preserve the linked name")
+links.Alice_Spider = nil
+events.REGISTER_DATA_UPDATED(); flush()
+assert(first.text == "Forest Spider" and second.text == "Web")
+restricted = true
+second:SetText("native restricted name"); assert(second.text == "native restricted name")
+restricted = false
+second:SetText("Forest Spider"); assert(second.text == "Web")
+handlers.flareui_rp_companion_names(nil, false)
+assert(second.text == "Forest Spider")
+FlareUI.EditPreviewing = function() return true end
+second:SetText("Sample")
+handlers.flareui_rp_companion_names(nil, true)
+assert(second.text == "Sample")
 print("PASS: native player labels, linked companions, level prefix, profile refresh and independent player, target and party name boxes")

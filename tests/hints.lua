@@ -100,7 +100,7 @@ EditModeManagerFrame:OnHide(); assert(not note.shown)
 local boxHint = hints[nameBox]
 assert(boxHint.widget.Button.text == "Edit Player Frame" and boxHint.widget.Button.shown)
 boxHint.OnClick()
-assert(opened[1] == FlareUI_UF_Player and opened[2] == "uf" and body.text:find("Look > Class Colour Name Box"))
+assert(opened[1] == FlareUI_UF_Player and opened[2] == "uf" and body.text:find("Look > Colours & Glows > Class Colour Name Box"))
 player.nameBoxClass = true
 tick(); assert(not boxHint.widget.Button.shown)
 player.nameBoxClass, forever = false, false
@@ -215,8 +215,14 @@ labelHint.OnShow(); assert(not labelHint.Button.shown)
 plates.friendlyPlayer.plate = "bar"
 colourHint.OnShow(); assert(colourHint.Button.shown)
 values[gc.configKey] = false; gc.OnClick(); assert(not colourHint.Button.shown)
-profile.nameplates.enabled = false
 local module = elements[2]
+FlareUI.Nameplates.standDown = true
+FlareUI.Nameplates.OtherAddon = function() return "Plater" end
+module.widget.OnShow(); assert(module.widget.Title.text:find("Plater controls nameplates"))
+colourHint.OnShow(); assert(not colourHint.Title.shown)
+FlareUI.Nameplates.OtherAddon = function() return true end
+module.widget.OnShow(); assert(module.widget.Title.text:find("Another addon controls nameplates"))
+profile.nameplates.enabled = false
 module.widget.OnShow()
 assert(module.widget.Title.shown and not elements[1].widget.Title.shown)
 FlareUI.SettingsPanel = nil

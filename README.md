@@ -12,17 +12,17 @@ FlareUI RP extends FlareUI’s native Total RP 3 support in **WoW: Forever** wit
 
 ## RP names and colours
 
-FlareUI handles player names on direct, party and raid frames. **Use linked companion names** adds the linked profile name where FlareUI shows the pet, target, focus or their targets. A missing profile leaves the normal name or colour in place.
+FlareUI handles player names on direct, party and raid frames. **Use linked companion names** adds the linked profile name on party pet tiles and where FlareUI shows the pet, target, focus or their targets. A missing profile leaves the normal name or colour in place.
 
 ### Unit frames
 
 RP colours affect the **health bar**. Names inside and above the frame keep FlareUI’s text colour.
 
-In **Forever Style**, enable **Look > Class Colour Name Box** on the Player frame to use your profile colour behind your name. **Combat Glow** keeps priority. Turn off **RP Colours > Player name box** to keep the class colour independently of your health-bar setting.
+In **Forever Style**, enable **Look > Colours & Glows > Class Colour Name Box** on the Player frame to use your profile colour behind your name. **Combat Glow** keeps priority. Turn off **RP Colours > Player name box** to keep the class colour independently of your health-bar setting.
 
 On target, focus, their target frames and party frames, **Other player name boxes** substitutes a player's profile colour when either **Class Colours** or **Class Colour Name Box** is enabled. To keep health bars green while colouring the name box, enable only **Class Colour Name Box**.
 
-For the Pet frame, use **RP Colours > Pet health bar**. For other frames, also enable **Look > Class Colours** in FlareUI’s Edit Mode. With **Tint Health > By Health**, player bars use the RP colour at full health, FlareUI’s yellow at half health and red near zero. Companions keep FlareUI’s normal gradient.
+For the Pet frame, use **RP Colours > Pet health bar**. For other frames, also enable **Look > Colours & Glows > Class Colours** in FlareUI’s Edit Mode. With **Tint Health > By Health**, player bars use the RP colour at full health, FlareUI’s yellow at half health and red near zero. Companions keep FlareUI’s normal gradient.
 
 ### Nameplates
 

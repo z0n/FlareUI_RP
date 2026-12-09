@@ -106,9 +106,45 @@ local function RefreshOtherNameBoxes()
     for index = 0, 4 do RefreshFrame(_G["FlareUI_Party" .. index]) end
 end
 
+local partyPets = {}
+local function PaintPartyPet(frame, hostPaint)
+    -- UpdatePet writes the native label on every health/name update, including OnShow.
+    if hostPaint then partyPets[frame] = false end
+    if not companionNames and not partyPets[frame] then return end
+    if frame:IsForbidden() or not frame:IsVisible() or FlareUI.EditPreviewing() then return end
+    local unit = frame.fuiUnit
+    if not canaccessvalue(unit) or not unit or not ns.DirectExists(unit) then return end
+    local name = companionNames and ns.CompanionName(ns.CompanionData(unit))
+    if name then
+        frame.Name:SetFormattedText("%s", name)
+        partyPets[frame] = true
+    elseif partyPets[frame] then
+        -- Between host paints a link can disappear, or the option can be disabled.
+        local native = FlareUI.UnitDisplayName(unit)
+        if canaccessvalue(native) and not native then native = "" end
+        partyPets[frame] = false
+        frame.Name:SetText(native)
+    end
+end
+
+local function DiscoverPartyPets()
+    for index = 0, 4 do
+        local frame = _G["FlareUI_PartyPet" .. index]
+        if frame and not frame:IsForbidden() and frame.Name and partyPets[frame] == nil then
+            partyPets[frame] = false
+            hooksecurefunc(frame.Name, "SetText", function(_, native)
+                if canaccessvalue(native) then PaintPartyPet(frame, true)
+                else partyPets[frame] = false end
+            end)
+            PaintPartyPet(frame)
+        end
+    end
+end
+
 local queued
 local function PaintAll()
     for _, frameName in pairs(ns.directFrames) do Paint(_G[frameName]) end
+    for frame in pairs(partyPets) do PaintPartyPet(frame) end
 end
 local function Refresh()
     if queued then return end
@@ -137,6 +173,10 @@ local function StartUnitFrames(config, elements)
     end
     config.registerConfigKey(namesKey, true)
     companionNames = config.getValue(namesKey)
+    if FlareUI.PartyFrames and FlareUI.PartyFrames.Init and FlareUI.EditPreviewing then
+        hooksecurefunc(FlareUI.PartyFrames, "Init", DiscoverPartyPets)
+        DiscoverPartyPets()
+    end
     config.registerHandler(namesKey, function(_, on)
         companionNames = on
         PaintAll()
@@ -154,7 +194,7 @@ local function StartUnitFrames(config, elements)
         end)
     end
     elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = namesKey, title = "Use linked companion names",
-        help = "Use linked companion names on the pet, target and focus frames and their targets. FlareUI handles player names." }
+        help = "Use linked companion names on party pet tiles, the pet frame, target and focus frames and their targets. FlareUI handles player names." }
     local hasNameBox = FlareUI.UFRing and FlareUI.UFRing.FightStrip and FlareUI.EditPreviewing
     if hasNameBox or ns.unitHealthActive then
         elements[#elements + 1] = { inherit = "TRP3_ConfigH1", title = "RP Colours" }
@@ -169,7 +209,7 @@ local function StartUnitFrames(config, elements)
             RefreshNameBox()
         end)
         elements[#elements + 1] = { inherit = "TRP3_ConfigCheck", configKey = key, title = "Player name box",
-            help = "In Forever Style, enable Look > Class Colour Name Box on the Player frame. Combat Glow keeps priority." }
+            help = "In Forever Style, enable Look > Colours & Glows > Class Colour Name Box on the Player frame. Combat Glow keeps priority." }
     end
     if hasNameBox and FlareUI.UFRing.UpdatePlate and FlareUI.ClassColorsOn then
         local key = "flareui_rp_other_name_boxes"
