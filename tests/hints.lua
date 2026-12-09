@@ -162,7 +162,7 @@ assert(not titleHint.Title.shown)
 values[titles.configKey] = true; titles.OnClick()
 plates.minor = { plate = "name", showTitles = true }
 titleHint.OnShow()
-assert(titleHint.Title.shown and titleHint.Title.text:find("Minion NPC") and titleHint.Title.text:find("Under the Name > Title"))
+assert(titleHint.Title.shown and titleHint.Title.text:find("Friendly Minions or Enemy Minions") and titleHint.Title.text:find("Under the Name > Title"))
 plates.friendlyPlayer.showTitles = true; titleHint.OnShow(); assert(titleHint.Title.shown)
 assert(labelHint.Title.text:find("Under the Name > Guild") and colourHint.Title.text:find("Colour Guild Members"))
 plates.enemyPlayer.plate, plates.enemyPlayer.showGuild = "name", true
@@ -178,13 +178,18 @@ function GetCVarBool(key)
     assert(key == "nameplateShowEnemies"); return enemies
 end
 plates.minor.showTitles = false
-plates.minion = { plate = "name", showTitles = true }
+plates.friendlyMinion = { plate = "name", showTitles = true }
+enemies, enemyMinions = true, true
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 plates.friendlyPlayer.showTitles = false
 titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Friendly Types"))
 friendlyChoice = "001"
 titleHint.OnShow(); assert(not titleHint.Title.shown)
-friendlyChoice, enemyMinions = "010", true
+plates.friendlyMinion.showTitles = false
+plates.minion = { plate = "name", showTitles = true }
+enemyMinions = false
+titleHint.OnShow(); assert(titleHint.Title.shown and titleHint.Title.text:find("Minions under Enemy Types"))
+enemies, enemyMinions = false, true
 titleHint.OnShow(); assert(titleHint.Title.shown, "enemy minions need enemy plates")
 profile.nameplates.enemyInCombat = true
 titleHint.OnShow(); assert(not titleHint.Title.shown)

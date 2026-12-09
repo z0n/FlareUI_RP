@@ -288,6 +288,10 @@ latestInfo = { isRoleplayUnit = true }
 onProfileUpdate(nil, nil, "late-companion")
 flush()
 assert(plate.npcTitle.text == "Scout / Tracker" and plate.npcTitle.shown)
+plate.kind, plate.tdb = "friendlyMinion", { plate = "name", showTitles = false }
+updateTitle(plate); assert(not plate.npcTitle.shown, "reused plate must respect the friendly minion's title setting")
+plate.tdb.showTitles = true
+updateTitle(plate); assert(plate.npcTitle.shown and plate.npcTitle.text == "Scout / Tracker")
 plate.kind, plate.tdb.showTitles, owner = "minor", false, nil
 updateTitle(plate)
 assert(not plate.npcTitle.shown, "recycled minor mob must not retain the companion title")

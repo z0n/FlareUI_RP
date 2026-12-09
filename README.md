@@ -33,7 +33,7 @@ FlareUI handles plate names, icons, RP status and colours using TRP3’s namepla
 These features apply to **Name Only** plates. In FlareUI’s **Plate Setup**, select the plate type, then enable **Plate > Name Only Mode**.
 
 - **Player titles:** Select **Under the Name > Title** in FlareUI and **Customize nameplate subtext > Full Titles** in TRP3’s nameplate settings. **Split full titles into lines** is on by default: it uses the uncropped title when it can put separate roles on separate lines. Turn it off to keep FlareUI’s native line. TRP3’s **Show prefix titles** controls the short title before the name independently.
-- **Companion titles:** Enable **Show companion titles** and select **Under the Name > Title** for **Minion NPC**. This option is off on a fresh install.
+- **Companion titles:** Enable **Show companion titles** and select **Under the Name > Title** for **Friendly Minions**, **Enemy Minions**, or both. This option is off on a fresh install.
 - **Guild names:** Select **Under the Name > Guild** in FlareUI and enable **Use RP Guild Names** in FlareUI RP. Player plates then show the guild from TRP3 Characteristics, even without an in-game guild.
 - **Guildmate colours:** Enable **Colour Guild Members** and **Colour RP Guild Members** to highlight friendly players who share your TRP3 guild. This works even with guild names hidden. A native TRP3 name colour or a party or raid name colour takes priority.
 

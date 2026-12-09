@@ -62,16 +62,20 @@ local function ActiveNameplates()
 end
 
 local function VisibilityHint(np, kind)
-    if kind == "friendlyPlayer" then
+    if kind == "friendlyPlayer" or kind == "friendlyMinion" then
         local picks = np.FriendlyChoice and np.FriendlyChoice()
-        if picks and picks:sub(1, 1) ~= "1" then
+        if kind == "friendlyMinion" then
+            if picks and picks:sub(3, 3) ~= "1" then return "In Visibility, enable Minions under Friendly Types." end
+        elseif picks and picks:sub(1, 1) ~= "1" then
             return "In Visibility, enable Players under Friendly Types."
         end
     else
         local db = Profile().nameplates
         if not db.enemyInCombat and GetCVarBool and not GetCVarBool("nameplateShowEnemies") then
             return "In Visibility, set Show Enemy Plates to Always or In Combat."
-        elseif db.enemyPlayers == false then
+        elseif kind == "minion" and GetCVarBool and not GetCVarBool("nameplateShowEnemyMinions") then
+            return "In Visibility, enable Minions under Enemy Types."
+        elseif kind == "enemyPlayer" and db.enemyPlayers == false then
             return "In Visibility, enable Players under Enemy Types."
         end
     end
@@ -80,19 +84,10 @@ end
 local function LabelHint(key, feature, setting)
     local np = ActiveNameplates()
     if not np then return end
-    if key == "showTitles" then
-        local minion = np.TypeDB("minion")
-        if minion and minion.plate == "name" and minion.showTitles then
-            local picks = np.FriendlyChoice and np.FriendlyChoice()
-            if picks and picks:sub(3, 3) == "1" then return end
-            if GetCVarBool and GetCVarBool("nameplateShowEnemyMinions")
-                and (Profile().nameplates.enemyInCombat or GetCVarBool("nameplateShowEnemies")) then return end
-            return "For companion titles: in Visibility, enable Minions under Friendly Types.", "np", "visibility"
-        end
-        return "For companion titles, select Minion NPC in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > Title.", "np", "style"
-    end
+    local companions = key == "showTitles"
+    local kinds = companions and { "friendlyMinion", "minion" } or { "friendlyPlayer", "enemyPlayer" }
     local visibility
-    for _, kind in ipairs({ "friendlyPlayer", "enemyPlayer" }) do
+    for _, kind in ipairs(kinds) do
         local db = np.TypeDB(kind)
         if db and db.plate == "name" and db[key] then
             local hint = VisibilityHint(np, kind)
@@ -101,7 +96,8 @@ local function LabelHint(key, feature, setting)
         end
     end
     if visibility then return "For " .. feature .. ": " .. visibility, "np", "visibility" end
-    return "For " .. feature .. ", select Friendly Player or Enemy Player in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
+    local types = companions and "Friendly Minions or Enemy Minions" or "Friendly Player or Enemy Player"
+    return "For " .. feature .. ", select " .. types .. " in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
 end
 
 local function GuildColourHint()
