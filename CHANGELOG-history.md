@@ -1,3 +1,7 @@
+# FlareUI RP 0.11.1 — Nameplate setup hints for FlareUI 7.2.11
+
+- RP guild and guildmate-colour setup hints no longer tell you to enable friendly player nameplates when FlareUI is only hiding them while you rest in a city or inn.
+
 # FlareUI RP 0.11.0 — RP name-box colours for FlareUI 7.2.9
 
 - In **Forever Style**, target, focus, their target frames and party frames now use a player’s RP colour wherever FlareUI would show their class colour behind their name. To colour just the name box, enable **Look > Class Colour Name Box** and leave **Class Colours** off. NPCs keep their reaction colours.
