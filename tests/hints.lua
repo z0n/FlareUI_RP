@@ -162,7 +162,7 @@ assert(not titleHint.Title.shown)
 values[titles.configKey] = true; titles.OnClick()
 plates.minor = { plate = "name", showTitles = true }
 titleHint.OnShow()
-assert(titleHint.Title.shown and titleHint.Title.text:find("Friendly Minions or Enemy Minions") and titleHint.Title.text:find("Under the Name > Title"))
+assert(titleHint.Title.shown and titleHint.Title.text:find("Friendly Minion or Enemy Minion in Plate Types") and titleHint.Title.text:find("Under the Name > Title"))
 plates.friendlyPlayer.showTitles = true; titleHint.OnShow(); assert(titleHint.Title.shown)
 assert(labelHint.Title.text:find("Under the Name > Guild") and colourHint.Title.text:find("Colour Guild Members"))
 plates.enemyPlayer.plate, plates.enemyPlayer.showGuild = "name", true

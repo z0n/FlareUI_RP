@@ -102,8 +102,8 @@ local function LabelHint(key, feature, setting)
         end
     end
     if visibility then return "For " .. feature .. ": " .. visibility, "np", "visibility" end
-    local types = companions and "Friendly Minions or Enemy Minions" or "Friendly Player or Enemy Player"
-    return "For " .. feature .. ", select " .. types .. " in Plate Setup. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
+    local types = companions and "Friendly Minion or Enemy Minion" or "Friendly Player or Enemy Player"
+    return "For " .. feature .. ", select " .. types .. " in Plate Types. Enable Plate > Name Only Mode, then select Under the Name > " .. setting .. ".", "np", "style"
 end
 
 local function GuildColourHint()
@@ -111,7 +111,7 @@ local function GuildColourHint()
     local db = np and np.TypeDB("friendlyPlayer")
     if not db then return end
     if db.plate ~= "name" or not db.guildColor then
-        return "For RP guildmate colours, select Friendly Player in Plate Setup. Enable Plate > Name Only Mode and turn on Colour Guild Members there.", "np", "style"
+        return "For RP guildmate colours, select Friendly Player in Plate Types. Enable Plate > Name Only Mode and turn on Colour Guild Members there.", "np", "style"
     end
     local hint = VisibilityHint(np, "friendlyPlayer")
     if hint then return "For RP guildmate colours: " .. hint, "np", "visibility" end
