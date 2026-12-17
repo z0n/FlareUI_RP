@@ -148,16 +148,19 @@ local function ShowRPLine(label)
     label:Show()
 end
 
-local function PaintTitle(p)
-    if not p.gamePlate or p.gamePlate:IsForbidden() then return end
+local function ResetSplitTitle(p)
     local label = p.npcTitle
-    -- The host creates a no-wrap label. Restore that setting before any
-    -- fallback, including a reused plate that now belongs to an NPC.
     if label and wrappedTitles[label] then
         label:SetWordWrap(false)
         if p.nameOnly then p.name:SetPoint("CENTER", p.box, "CENTER", 0, 0) end
         wrappedTitles[label] = nil
     end
+end
+
+local function PaintTitle(p)
+    if not p.gamePlate or p.gamePlate:IsForbidden() then return end
+    ResetSplitTitle(p)
+    local label = p.npcTitle
     if not (label and Eligible(p) and p.tdb and np.TitlesOn(p.tdb, p.kind)) then return end
     local title
     if p.kind == "friendlyPlayer" or p.kind == "enemyPlayer" then
@@ -234,6 +237,11 @@ function ns.StartNameplates(config, elements)
             help = "Split a player's full title at role separators such as a spaced slash. In TRP3 > Settings > Nameplates, set Customize nameplate subtext to Full Titles or Full Title + Guild Name. In FlareUI, enable Under the Name > Title on the player's Name Only plate." }
         -- The host anchors the guild immediately after painting this title line.
         hooksecurefunc(np, "UpdateTitleLine", PaintTitle)
+        -- A claim hides the previous title and queues its repaint. Restore the
+        -- name anchor now: a reused plate can skip the host's layout pass.
+        hooksecurefunc(np, "UpdateAll", function(p, claim)
+            if claim and p.gamePlate and not p.gamePlate:IsForbidden() then ResetSplitTitle(p) end
+        end)
     end
     if np.UpdateGuild then
         local guildKey = "flareui_rp_plate_guilds"

@@ -22,7 +22,7 @@ function UnitInRaid() return 1 end
 function UnitInParty() return true end
 function hooksecurefunc(t, key, fn)
     local original = t[key]
-    t[key] = function(p) original(p); fn(p) end
+    t[key] = function(...) original(...); fn(...) end
 end
 local records = { Me = { guild = " NIGHT WATCH " } }
 local secret = {}
@@ -56,6 +56,14 @@ end
 function FlareUI.Nameplates.UpdateTitle(p)
     FlareUI.Nameplates.UpdateTitleLine(p)
     FlareUI.Nameplates.UpdateGuild(p)
+end
+function FlareUI.Nameplates.UpdateAll(p, claim)
+    FlareUI.Nameplates.UpdateName(p)
+    if claim then
+        p.npcTitle.shown, p.guildName.shown = false, false
+    else
+        FlareUI.Nameplates.UpdateTitle(p)
+    end
 end
 function GetGuildInfo() return gameGuild end
 FlareUI.Nameplates.UpdateGuild = function(p)
@@ -196,6 +204,18 @@ info.fullTitleUncropped = "Knight of the Silver Hand || Veteran of the Third War
 updateTitle(plate)
 assert(plate.npcTitle.wrap and plate.npcTitle.text == "Knight of the Silver Hand\nVeteran of the Third War")
 assert(plate.name.lift == 33 and label.anchor == plate.npcTitle)
+FlareUI.Nameplates.UpdateAll(plate)
+assert(plate.name.lift == 33 and plate.npcTitle.wrap, "an ordinary full repaint keeps the split title")
+person = "A"
+FlareUI.Nameplates.RP.info.nameplate1 = nil
+FlareUI.Nameplates.UpdateAll(plate, true)
+assert(not plate.npcTitle.shown and not label.shown and plate.name.lift == 0 and not plate.npcTitle.wrap,
+    "a reused Name Only plate must be centred before the queued title paint")
+paint(plate); updateTitle(plate)
+assert(plate.name.lift == 0 and not plate.npcTitle.shown and not label.shown)
+person = "B"
+FlareUI.Nameplates.RP.info.nameplate1 = info
+updateTitle(plate)
 handlers.flareui_rp_split_full_titles(nil, false)
 assert(plate.npcTitle.text == info.fullTitle and not plate.npcTitle.wrap and plate.name.lift == 0)
 handlers.flareui_rp_split_full_titles(nil, true)

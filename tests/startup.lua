@@ -7,7 +7,7 @@ local function run(hasNames, hasPlates, saved)
         FlareUI.NameAbove.SetName, FlareUI.NameAbove.Get = noop, noop
         FlareUI.UnitFrames.ShowsFullName, FlareUI.UnitFrames.SetNameAbove, FlareUI.UnitDisplayName = noop, noop, noop
     end
-    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, UpdateTitleLine = noop, UpdateTitle = noop,
+    if hasPlates then FlareUI.Nameplates = { UpdateName = noop, UpdateAll = noop, UpdateTitleLine = noop, UpdateTitle = noop,
         RPColor = noop, RP = {}, byUnit = {} } end
     TRP3_Addon = {}
     TRP3_Configuration = saved or {}
