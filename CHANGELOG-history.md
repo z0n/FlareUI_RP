@@ -1,3 +1,7 @@
+# FlareUI RP 0.12.1 — FlareUI 7.3.5 nameplate setup hints
+
+- Title and guild setup hints now point to **Plate Types** in FlareUI. Companion-title help uses the names shown in the picker: **Friendly Minion** and **Enemy Minion**.
+
 # FlareUI RP 0.12.0 — Party pet names and FlareUI 7.3.3 support
 
 - **Use linked companion names** now covers party pet tiles. Two pets with the same game name can show different RP names from their owners’ linked profiles.

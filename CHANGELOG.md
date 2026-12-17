@@ -1,3 +1,3 @@
-# FlareUI RP 0.12.1 — FlareUI 7.3.5 nameplate setup hints
+# FlareUI RP 0.12.2 — FlareUI 7.3.12 nameplate fix
 
-- Title and guild setup hints now point to **Plate Types** in FlareUI. Companion-title help uses the names shown in the picker: **Friendly Minion** and **Enemy Minion**.
+- Fixed a brief jump on **Name Only** plates when the previous player had a split RP title. The next player’s name now starts centred.
