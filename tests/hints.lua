@@ -18,7 +18,12 @@ FlareUI = { db = { profile = profile }, ClassColorsOn = function(db) return db.c
     RaidFrames = { PreviewCtx = { TextDb = function() return raid end, Settings = function() return activeRaid end } },
     Nameplates = { TypeDB = function(kind) return plates[kind] end },
     Settings = { CanEditFrames = function() return not combat end,
-        EditFrame = function(_, frame, module) opened = { frame, module }; return true end },
+        EditBox = { Cover = function(button, wants) button.wants = wants end },
+        EditFrame = function(_, frame, module)
+            assert(EditModeManagerFrame:IsShown(), "never open Edit Mode from addon code")
+            opened = { frame, module }
+            return true
+        end },
     SettingsPanel = { Open = function(_, key, tab) opened = { key, tab } end } }
 TRP3_MainFrame = { Hide = function() hidden = true end }
 TRP3_API = { configuration = { getValue = function(key) return values[key] end } }
@@ -52,6 +57,7 @@ for i, row in ipairs(elements) do
     if row.elementInitializer then
         local w = widget()
         w.Title, w.Button, row.widget = widget(), widget(), w
+        w.Button.OnClick = row.OnClick
         row.elementInitializer(w)
         local option = elements[i-1]
         if option and option.configKey then hints[option] = row end
@@ -62,6 +68,13 @@ local note, body, close
 FlareUI.WINDOW_STYLE = { border = { 1, 1, 1 }, top = { 1, 1, 1, 1 }, bottom = { 0, 0, 0, 1 } }
 CreateColor = noop
 EditModeManagerFrame, FlareUI_SettingsPanel = widget(), widget()
+function EditModeManagerFrame:IsShown() return self.shown end
+local function Click(row)
+    local button = row.widget.Button
+    assert(button.enabled and button.shown)
+    if button.wants and button:wants() == "open" then EditModeManagerFrame:Show() end
+    button:OnClick()
+end
 function CreateFrame(kind)
     local f = widget()
     if kind == "Button" then close = f; return f end
@@ -94,12 +107,22 @@ assert(not w.Title.text:find("warning") and w.Button.shown and w.Button.text == 
 combat = true; w.OnEvent()
 row.OnClick()
 assert(not w.Button.enabled and not opened and not hidden and not note)
-combat = false; w.OnEvent(); row.OnClick()
+combat = false
+local editBox = FlareUI.Settings.EditBox
+FlareUI.Settings.EditBox = nil
+w.OnEvent()
+assert(not w.Button.enabled, "disable Edit Mode shortcuts without secure click support")
+FlareUI.Settings.EditBox = editBox
+w.OnEvent()
+assert(w.Button.enabled and w.Button:wants() == "open")
+row.OnClick()
+assert(not opened and not hidden and not note, "refused or unprotected click must leave TRP3 alone")
+Click(row)
 assert(opened[1] == FlareUI_UF_Target and opened[2] == "uf" and note.shown)
-EditModeManagerFrame:OnHide(); assert(not note.shown)
+EditModeManagerFrame:Hide(); EditModeManagerFrame:OnHide(); assert(not note.shown)
 local boxHint = hints[nameBox]
 assert(boxHint.widget.Button.text == "Edit Player Frame" and boxHint.widget.Button.shown)
-boxHint.OnClick()
+Click(boxHint)
 assert(opened[1] == FlareUI_UF_Player and opened[2] == "uf" and body.text:find("Look > Colours & Glows > Class Colour Name Box"))
 player.nameBoxClass = true
 tick(); assert(not boxHint.widget.Button.shown)
@@ -113,11 +136,14 @@ assert(not hints[petOption].widget.Button.shown, "the Pet frame has no Class Col
 pet.healthColor = "health"
 hints[petOption].widget.OnShow()
 assert(hints[petOption].widget.Title.text:find("Tint Health") and not hints[petOption].widget.Title.text:find("Class Colours"))
-hints[petOption].OnClick(); assert(opened[1] == FlareUI_UF_Pet and opened[2] == "uf")
+EditModeManagerFrame:Hide()
+Click(hints[petOption]); assert(opened[1] == FlareUI_UF_Pet and opened[2] == "uf")
+EditModeManagerFrame:Hide()
 pet.enabled = false
 hints[petOption].widget.OnShow()
 assert(hints[petOption].widget.Title.text:find("enable Main Frames and reload"))
-hints[petOption].OnClick(); assert(opened[1] == "uf" and opened[2] == "settings")
+Click(hints[petOption]); assert(opened[1] == "uf" and opened[2] == "settings")
+assert(not EditModeManagerFrame:IsShown(), "reused settings shortcut must not open Edit Mode")
 target.classColor, target.healthColor = true, "low"
 tick()
 assert(not w.Button.shown and w.height == 1)

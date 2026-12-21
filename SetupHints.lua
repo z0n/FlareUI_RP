@@ -121,8 +121,12 @@ local function Destination(action, target)
     if action == "edit" then
         local s = FlareUI.Settings
         local frame = _G[groupFrames[target] or ns.directFrames[target]]
-        return "Edit " .. labels[target] .. " Frame", frame and s and s.EditFrame and s.CanEditFrames and s:CanEditFrames(),
-            function() return s:EditFrame(frame, "uf") end
+        local enabled = frame and s and s.EditBox and s.EditBox.Cover and s.EditFrame and s.CanEditFrames and s:CanEditFrames()
+        return "Edit " .. labels[target] .. " Frame", enabled, function()
+            -- Select only after the secure click opens Edit Mode. Otherwise
+            -- EditFrame would open it from addon code and risk stance bar taint.
+            return EditModeManagerFrame and EditModeManagerFrame:IsShown() and s:EditFrame(frame, "uf")
+        end
     end
     local panel = FlareUI.SettingsPanel
     return action == "np" and "Open Nameplate Settings" or "Open Unit Frame Settings", panel and panel.Open,
@@ -195,6 +199,11 @@ local function Hint(elements, index, checks, diagnose, option)
     local function State()
         if not option or TRP3_API.configuration.getValue(option.configKey) then return diagnose() end
     end
+    local function WantsEditMode()
+        -- A frame hint can switch to a normal settings shortcut on the same button.
+        local _, action = State()
+        if action == "edit" then return "open" end
+    end
     local lastMessage
     local function Refresh(checkOnly)
         local w = row.widget
@@ -211,6 +220,9 @@ local function Hint(elements, index, checks, diagnose, option)
         w.Title:SetText(HintText(message, tone))
         w.Title:Show()
         local text, enabled = Destination(action, target)
+        if action == "edit" and enabled then
+            FlareUI.Settings.EditBox.Cover(w.Button, WantsEditMode)
+        end
         w.Button:SetText(text)
         w.Button:SetWidth(w.Button:GetTextWidth() + 28)
         w.Button:SetEnabled(not not enabled)
