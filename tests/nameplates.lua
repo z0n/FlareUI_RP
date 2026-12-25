@@ -2,6 +2,7 @@ local ns, handlers, values, elements = {}, {}, {}, {}
 local person, restricted = "A", false
 local plate = { unit = "nameplate1", kind = "friendlyPlayer", gamePlate = { IsForbidden = function() return false end },
     nameOnly = true, tdb = {}, name = {
+        SetShown = function(self, shown) self.shown = shown end,
         SetText = function(self, text) self.text = text end,
         SetTextColor = function(self, r, g, b) self.red, self.green, self.blue = r, g, b end,
     } }
@@ -57,6 +58,13 @@ function FlareUI.Nameplates.UpdateTitle(p)
     FlareUI.Nameplates.UpdateTitleLine(p)
     FlareUI.Nameplates.UpdateGuild(p)
 end
+-- Only the name visibility portion of FlareUI's UpdateTarget.
+function FlareUI.Nameplates.UpdateTarget(p, targetPlate)
+    if not p.nameOnly then
+        local text = p.gamePlate == targetPlate or not p.tdb.textOnTarget
+        p.name:SetShown(p.nameSlot ~= nil and text)
+    end
+end
 function FlareUI.Nameplates.UpdateAll(p, claim)
     FlareUI.Nameplates.UpdateName(p)
     if claim then
@@ -64,6 +72,7 @@ function FlareUI.Nameplates.UpdateAll(p, claim)
     else
         FlareUI.Nameplates.UpdateTitle(p)
     end
+    FlareUI.Nameplates.UpdateTarget(p, nil)
 end
 function GetGuildInfo() return gameGuild end
 FlareUI.Nameplates.UpdateGuild = function(p)
@@ -195,6 +204,23 @@ info.shouldHide = false
 paint(plate); updateTitle(plate)
 assert(label.shown and plate.npcTitle.shown)
 onProfileUpdate(nil, person); assert(not pending, "TRP3 already updates mapped character IDs")
+-- TRP3 repaints the name and title without rerunning target visibility.
+plate.nameOnly, plate.nameSlot, plate.tdb.textOnTarget = false, "left", true
+latestInfo = info
+FlareUI.Nameplates.UpdateAll(plate)
+module:UpdateNamePlateForUnit(plate.unit)
+assert(plate.name.text == nativeName and not plate.name.shown, "profile refresh revealed an untargeted bar name")
+FlareUI.Nameplates.UpdateTarget(plate, plate.gamePlate)
+module:UpdateNamePlateForUnit(plate.unit)
+assert(plate.name.shown and plate.name.red == 0.5, "target keeps its visible bar name and native colour")
+FlareUI.Nameplates.UpdateTarget(plate, nil)
+handlers.flareui_rp_plate_guild_colours(nil, true)
+assert(not plate.name.shown, "guild colour refresh revealed a former target")
+plate.nameOnly, plate.nameSlot = true, nil
+plate.name:SetShown(true)
+FlareUI.Nameplates.UpdateAll(plate)
+assert(plate.name.shown and plate.name.red == 0.1, "Name Only keeps its visible RP guild highlight")
+plate.tdb.textOnTarget, latestInfo = nil, nil
 onProfileUpdate(nil, nil, "deleted-profile")
 onProfileUpdate(nil, nil, "another-profile")
 flush()
