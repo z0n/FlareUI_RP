@@ -92,7 +92,26 @@ local function UnframeRows(rows)
     end
 end
 
--- Candidate bytes include the UTF-8 lead bytes of │ and ｜. Match the
+local bars = { ["|"] = true, ["||"] = true, ["│"] = true, ["｜"] = true }
+local spaced = { ["-"] = true, ["/"] = true, l = true, ["•"] = true }
+local closing = {}
+for _, close in pairs(closingMark) do closing[close] = true end
+
+local function IsSeparator(title, start, mark, glyph)
+    if bars[glyph] then return true end
+    if not spaced[glyph] then return false end
+    local after = mark + #glyph
+    if title:sub(mark - 1, mark - 1) ~= " " or title:sub(after, after) ~= " " then return false end
+    if glyph ~= "•" then return true end
+
+    -- Bullets can also frame a role, as in "• [Tanner] • - • [Scout] •".
+    local left = title:sub(start, mark - 1):match("(%S+)%s+$")
+    local right = title:match("^%s+(%S+)", after)
+    return left and right and not closingMark[left] and not closing[right]
+        and not bars[right] and not spaced[right]
+end
+
+-- Candidate bytes include the UTF-8 lead bytes of •, │ and ｜. Match the
 -- complete character before splitting; skip separators inside inline markup.
 local titleMarks = "[|l/%->\226\239]"
 local function FullTitleRows(title)
@@ -100,35 +119,38 @@ local function FullTitleRows(title)
     if not mark then return end
     local rows, start, coloured = {}, 1, false
     while mark do
-        local code = title:sub(mark + 1, mark + 1)
         local _, last, rowEnd, nextStart
-        local char = title:sub(mark, mark)
-        if char == ">" then
+        local glyph = title:sub(mark, mark)
+        if glyph == "\226" or glyph == "\239" then glyph = title:sub(mark, mark + 2) end
+        if glyph == "|" then
+            local code = title:sub(mark + 1, mark + 1)
+            if code == "c" then
+                _, last = title:find("^|c%x%x%x%x%x%x%x%x", mark)
+                if last then coloured = true end
+            elseif code == "r" and coloured then
+                last, coloured = mark + 1, false
+            elseif code == "T" or code == "A" or code == "H" then
+                local close = "|" .. code:lower()
+                _, last = title:find(close, mark + 2, true)
+                if last and code == "H" then _, last = title:find(close, last + 1, true) end
+            elseif code == "|" then
+                glyph = "||"
+            end
+        end
+        if glyph == ">" then
             -- Keep both brackets on their respective rows, even with no gap.
             _, nextStart = title:find("^>%s*<", mark)
-            if nextStart then rowEnd = mark else last = mark end
-        elseif char == "\226" or char == "\239" then
-            local glyph = title:sub(mark, mark + 2)
-            if glyph == "│" or glyph == "｜" then nextStart = mark + 3 else last = mark end
-        elseif char == "-" or char == "l" or char == "/" then
-            if code ~= " " or title:sub(mark - 1, mark - 1) ~= " " then last = mark end
-        elseif code == "c" then
-            _, last = title:find("^|c%x%x%x%x%x%x%x%x", mark)
-            if last then coloured = true end
-        elseif code == "r" and coloured then
-            last, coloured = mark + 1, false
-        elseif code == "T" or code == "A" or code == "H" then
-            local close = "|" .. code:lower()
-            _, last = title:find(close, mark + 2, true)
-            if last and code == "H" then _, last = title:find(close, last + 1, true) end
+            rowEnd = mark
+        elseif not last and IsSeparator(title, start, mark, glyph) then
+            nextStart = mark + #glyph
         end
-        if not last then
+        if nextStart then
             local row = strtrim(title:sub(start, rowEnd or mark - 1))
             if HasTitleText(row) then rows[#rows + 1] = row end
-            start = nextStart or (mark + (code == "|" and 2 or 1))
+            start = nextStart
             last = start - 1
         end
-        mark = title:find(titleMarks, last + 1)
+        mark = title:find(titleMarks, (last or mark) + 1)
     end
     if start == 1 then return end
     local row = strtrim(title:sub(start))
