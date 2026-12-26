@@ -1,3 +1,7 @@
+# FlareUI RP 0.12.3 — FlareUI 7.3.15 Edit Mode fix
+
+- Frame shortcuts in FlareUI RP’s setup hints now use FlareUI’s secure way to open **Edit Mode**. This should prevent a blocked action error when you change stances or shapeshift in combat afterward.
+
 # FlareUI RP 0.12.2 — FlareUI 7.3.12 nameplate fix
 
 - Fixed a brief jump on **Name Only** plates when the previous player had a split RP title. The next player’s name now starts centred.
